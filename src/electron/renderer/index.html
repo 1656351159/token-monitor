@@ -1683,6 +1683,10 @@
         <div class="total-number-row"><div id="totalTokens" class="total-number">0</div><div id="totalTokensCompact" class="total-compact hidden" aria-hidden="true"></div></div>
         <div class="total-cost-row">
           <div id="cost" class="cost">$0.00</div>
+          <div id="sessionMetricToggle" class="session-metric-toggle hidden" role="group" aria-label="会话计量方式">
+            <button type="button" class="session-metric-btn" data-session-sort="tokens">按 Token</button>
+            <button type="button" class="session-metric-btn" data-session-sort="cost">按金额</button>
+          </div>
           <button id="sessionSortToggle" class="session-sort-toggle hidden" type="button" aria-controls="breakdown">Newest</button>
           <button id="sessionSearchToggle" class="session-search-toggle hidden" type="button" aria-label="Search sessions" aria-controls="sessionSearchHost" aria-expanded="false">
             <span class="session-search-toggle-icon" aria-hidden="true"></span>

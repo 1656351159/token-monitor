@@ -978,22 +978,30 @@
     return grouped.sort((a, b) => {
       const recent = finiteNumber(b.sortTime) - finiteNumber(a.sortTime);
       const tokens = finiteNumber(b.value) - finiteNumber(a.value);
+      const cost = finiteNumber(b.cost) - finiteNumber(a.cost);
+      if (options.sortBy === 'cost') {
+        return cost || tokens || recent || a.name.localeCompare(b.name);
+      }
       return (options.sortBy === 'tokens' ? tokens || recent : recent || tokens)
-        || finiteNumber(b.cost) - finiteNumber(a.cost) || a.name.localeCompare(b.name);
+        || cost || a.name.localeCompare(b.name);
     });
   }
 
   function sessionListRows(rows, options) {
     const grouped = groupSessionRows(rows, options);
+    const useCostBar = options?.sortBy === 'cost';
     // Keep the tool/model presentation when the user hides session titles.
-    if (options?.sessionTitlesEnabled === false) return grouped;
-    // A project identifies a standalone row on the list. Group members and
-    // transcript headings still use the session's own title or tool/model.
-    return grouped.map(row => {
-      if (row.kind !== 'session' || row.titled || !row.projectLabel) return row;
-      return { ...row, name: row.projectLabel, subtitle: row.name, activity: row.subtitle,
-        sessionDetailHeading: row.name };
-    });
+    const titled = options?.sessionTitlesEnabled === false
+      ? grouped
+      // A project identifies a standalone row on the list. Group members and
+      // transcript headings still use the session's own title or tool/model.
+      : grouped.map(row => {
+        if (row.kind !== 'session' || row.titled || !row.projectLabel) return row;
+        return { ...row, name: row.projectLabel, subtitle: row.name, activity: row.subtitle,
+          sessionDetailHeading: row.name };
+      });
+    if (!useCostBar) return titled;
+    return titled.map(row => ({ ...row, barValue: finiteNumber(row.cost) }));
   }
 
   function sessionToolSubtotal(period, rows, client, incomplete) {

@@ -439,6 +439,7 @@ const els = {
 };
 Object.assign(els, {
   sessionSortToggle: document.getElementById('sessionSortToggle'),
+  sessionMetricToggle: document.getElementById('sessionMetricToggle'),
   sessionSearchToggle: document.getElementById('sessionSearchToggle'),
   sessionSearchHost: document.getElementById('sessionSearchHost'),
   sessionSearchInput: document.getElementById('sessionSearchInput'),
@@ -3390,7 +3391,18 @@ function syncSessionSearchChrome() {
   const visible = sessionsVisible || modelsVisible;
   const open = visible && state.sessionSearchOpen;
   els.sessionSortToggle.classList.toggle('hidden', !sessionsVisible);
-  const sortLabel = t(state.sessionSort === 'tokens' ? 'sortMostTokens' : 'sortNewest').replace(/^↕ /, '');
+  els.sessionMetricToggle?.classList.toggle('hidden', !sessionsVisible);
+  if (els.sessionMetricToggle) {
+    els.sessionMetricToggle.querySelectorAll('[data-session-sort]').forEach((btn) => {
+      const active = state.sessionSort === btn.dataset.sessionSort;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
+  }
+  els.breakdown?.classList.toggle('sort-by-cost', sessionsVisible && state.sessionSort === 'cost');
+  const sortLabel = state.sessionSort === 'cost'
+    ? '金额最多'
+    : t(state.sessionSort === 'tokens' ? 'sortMostTokens' : 'sortNewest').replace(/^↕ /, '');
   if (els.sessionSortToggle.textContent !== sortLabel) els.sessionSortToggle.textContent = sortLabel;
   els.sessionSearchToggle?.classList.toggle('hidden', !visible);
   els.sessionSearchToggle?.classList.toggle('is-active', open);
@@ -6208,6 +6220,7 @@ function renderSessionDetail({ detail, loading, error, preserveScroll = false } 
   els.sessionToolSubtotal?.classList.add('hidden');
   els.sessionSearchHost?.classList.add('hidden');
   els.sessionSortToggle?.classList.add('hidden');
+  els.sessionMetricToggle?.classList.add('hidden');
   els.sessionSearchToggle?.classList.add('hidden');
   els.breakdown.classList.add('hidden');
   els.sessionDetail.classList.remove('hidden');
@@ -6465,6 +6478,7 @@ function renderSessionGroupDetail(request) {
   els.sessionToolSubtotal?.classList.add('hidden');
   els.sessionSearchHost?.classList.add('hidden');
   els.sessionSortToggle?.classList.add('hidden');
+  els.sessionMetricToggle?.classList.add('hidden');
   els.sessionSearchToggle?.classList.add('hidden');
   els.breakdown.classList.add('hidden');
   els.sessionDetail.classList.remove('hidden');
@@ -9865,6 +9879,7 @@ function renderAppContent({ fromSearch = false } = {}) {
   }
   if (messageKey && !state.periodLoadingReason) {
     els.sessionSortToggle.classList.add('hidden');
+    els.sessionMetricToggle?.classList.add('hidden');
     els.sessionSearchToggle.classList.add('hidden');
     els.sessionSearchHost.classList.add('hidden');
     hidePeriodContentForMessage(t(messageKey));
@@ -17744,7 +17759,18 @@ for (const input of els.reduceMotionInputs || []) {
 }
 els.liveDotInput.addEventListener('change', saveAppearanceFromControls);
 els.sessionSortToggle.addEventListener('click', () => {
-  state.sessionSort = state.sessionSort === 'tokens' ? 'recent' : 'tokens';
+  state.sessionSort = state.sessionSort === 'recent'
+    ? 'tokens'
+    : (state.sessionSort === 'tokens' ? 'cost' : 'recent');
+  state.sessionPage = 0;
+  els.breakdown.scrollTop = 0;
+  render();
+});
+els.sessionMetricToggle?.addEventListener('click', (event) => {
+  const btn = event.target.closest('[data-session-sort]');
+  if (!btn) return;
+  const next = btn.dataset.sessionSort;
+  state.sessionSort = state.sessionSort === next ? 'recent' : next;
   state.sessionPage = 0;
   els.breakdown.scrollTop = 0;
   render();

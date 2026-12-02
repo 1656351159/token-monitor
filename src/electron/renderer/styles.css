@@ -12130,6 +12130,41 @@ button.slot-device-toggle { width: 100%; min-height: 0; padding: 0; border: 0; b
     font-weight: 400;
     color: var(--muted);
   }
+  .session-metric-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 7px;
+    border: 1px solid var(--line);
+    background: rgba(var(--overlay-rgb), 0.04);
+  }
+  .session-metric-btn {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 0.72rem;
+    padding: 3px 9px;
+    border-radius: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .session-metric-btn.is-active {
+    background: rgba(var(--overlay-rgb), 0.14);
+    color: var(--text);
+    font-weight: 600;
+  }
+  .breakdown.sort-by-cost .row-cost {
+    color: var(--text);
+    font-weight: 600;
+    font-size: 0.84rem;
+  }
+  .breakdown.sort-by-cost .row-value {
+    color: var(--muted);
+    font-weight: 400;
+    font-size: 0.72rem;
+  }
   .qm-pool-grid, .qm-radar-grid, .qm-local-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
