@@ -434,7 +434,7 @@ const els = {
   sessionToolSubtotalShare: document.getElementById('sessionToolSubtotalShare'),
   sessionToolSubtotalTokens: document.getElementById('sessionToolSubtotalTokens'),
   sessionToolSubtotalCost: document.getElementById('sessionToolSubtotalCost'),
-  shell: document.querySelector('.shell'), status: document.getElementById('status'), liveDot: document.getElementById('liveDot'), tokenRateReveal: document.getElementById('tokenRateReveal'), liveTokenRate: document.getElementById('liveTokenRate'), liveTokenRateValue: document.getElementById('liveTokenRateValue'), totalTokens: document.getElementById('totalTokens'), totalTokensCompact: document.getElementById('totalTokensCompact'), cost: document.getElementById('cost'), sideNav: document.getElementById('sideNav'), sideNavItems: document.getElementById('sideNavItems'), sideNavFooter: document.getElementById('sideNavFooter'), homePanel: document.getElementById('homePanel'), homeDashboardSlot: document.getElementById('homeDashboardSlot'), breakdown: document.getElementById('breakdown'), sessionPagerHost: document.getElementById('sessionPagerHost'), sessionToolFilter: document.getElementById('sessionToolFilter'), sessionToolFilterItems: document.getElementById('sessionToolFilterItems'), sessionToolPrevious: document.getElementById('sessionToolPrevious'), sessionToolNext: document.getElementById('sessionToolNext'), serviceStatusPanel: document.getElementById('serviceStatusPanel'), limitsPanel: document.getElementById('limitsPanel'), trendsPanel: document.getElementById('trendsPanel'), viewSwitcher: document.getElementById('viewSwitcher'), pinButton: document.getElementById('pinButton'), utilityActions: document.getElementById('utilityActions'), settingsButton: document.getElementById('settingsButton'), settingsBackdrop: document.getElementById('settingsBackdrop'), settingsPanel: document.getElementById('settingsPanel'), settingsCloseButton: document.getElementById('settingsCloseButton'), settingsModalNav: document.getElementById('settingsModalNav'), languageInput: document.getElementById('languageInput'), currencyInput: document.getElementById('currencyInput'), currencyRateRow: document.getElementById('currencyRateRow'), currencyRateModeAuto: document.getElementById('currencyRateModeAuto'), currencyRateModeManual: document.getElementById('currencyRateModeManual'), currencyRateManualField: document.getElementById('currencyRateManualField'), currencyRateOverrideInput: document.getElementById('currencyRateOverrideInput'), currencyRateStatus: document.getElementById('currencyRateStatus'), hubUrlInput: document.getElementById('hubUrlInput'), secretInput: document.getElementById('secretInput'), deviceIdInput: document.getElementById('deviceIdInput'), limitProviderCheckboxes: document.getElementById('limitProviderCheckboxes'), limitsRefreshInput: document.getElementById('limitsRefreshInput'), showLimitSourceInput: document.getElementById('showLimitSourceInput'), maskLimitAccountEmailsInput: document.getElementById('maskLimitAccountEmailsInput'), showLimitUsedInputs: Array.from(document.querySelectorAll('input[name="showLimitUsed"]')), liveDotInput: document.getElementById('liveDotInput'), toolIconsInput: document.getElementById('toolIconsInput'), floatingBubbleInput: document.getElementById('floatingBubbleInput'), floatingBubbleTriggerInputs: Array.from(document.querySelectorAll('input[name="floatingBubbleTrigger"]')), floatingBubbleTriggerRow: document.getElementById('floatingBubbleTriggerRow'), floatingBubbleContentInput: document.getElementById('floatingBubbleContentInput'), floatingBubbleContentRow: document.getElementById('floatingBubbleContentRow'), floatingBubbleComposer: document.getElementById('floatingBubbleComposer'), floatingBubbleContent: document.getElementById('floatingBubbleContent'), discordRpcInput: document.getElementById('discordRpcInput'), windowBehaviorInput: document.getElementById('windowBehaviorInput'), keepAboveTaskbarInput: document.getElementById('keepAboveTaskbarInput'), keepAboveTaskbarRow: document.getElementById('keepAboveTaskbarRow'), showTrayIconInput: document.getElementById('showTrayIconInput'), showTrayProviderBadgeInput: document.getElementById('showTrayProviderBadgeInput'), hideAppIconInput: document.getElementById('hideAppIconInput'), hideAppIconRow: document.getElementById('hideAppIconRow'), hideAppIconOptions: document.getElementById('hideAppIconOptions'), trayModeInput: document.getElementById('trayModeInput'), trayContentInput: document.getElementById('trayContentInput'), trayComposer: document.getElementById('trayComposer'), windowToggleShortcutValue: document.getElementById('windowToggleShortcutValue'), windowToggleShortcutClearButton: document.getElementById('windowToggleShortcutClearButton'), windowToggleShortcutNote: document.getElementById('windowToggleShortcutNote'), glassInput: document.getElementById('glassInput'), blurInput: document.getElementById('blurInput'), zoomInput: document.getElementById('zoomInput'), resetGlassButton: document.getElementById('resetGlassButton'), resetDepthButton: document.getElementById('resetDepthButton'), resetZoomButton: document.getElementById('resetZoomButton'), saveSettingsButton: document.getElementById('saveSettingsButton'), clientDisplayList: document.getElementById('clientDisplayList'), wslScanInput: document.getElementById('wslScanInput'), wslScanRow: document.getElementById('wslScanRow'), wslPanel: document.getElementById('wslPanel'), openConfigButton: document.getElementById('openConfigButton'), exportAutoInput: document.getElementById('exportAutoInput'), exportAutoDetails: document.getElementById('exportAutoDetails'), exportAutoStatus: document.getElementById('exportAutoStatus'), exportDirLabel: document.getElementById('exportDirLabel'), exportPickDirButton: document.getElementById('exportPickDirButton'), exportIntervalInput: document.getElementById('exportIntervalInput'), exportNowButton: document.getElementById('exportNowButton'), refreshButton: document.getElementById('refreshButton'), minButton: document.getElementById('minButton'), closeButton: document.getElementById('closeButton'), floatingBubbleTab: document.getElementById('floatingBubbleTab'),
+  shell: document.querySelector('.shell'), status: document.getElementById('status'), liveDot: document.getElementById('liveDot'), tokenRateReveal: document.getElementById('tokenRateReveal'), liveTokenRate: document.getElementById('liveTokenRate'), liveTokenRateValue: document.getElementById('liveTokenRateValue'), totalTokens: document.getElementById('totalTokens'), totalTokensCompact: document.getElementById('totalTokensCompact'), cost: document.getElementById('cost'), sideNav: document.getElementById('sideNav'), sideNavItems: document.getElementById('sideNavItems'), sideNavFooter: document.getElementById('sideNavFooter'), dashboardViewTabs: document.getElementById('dashboardViewTabs'), homePanel: document.getElementById('homePanel'), homeDashboardSlot: document.getElementById('homeDashboardSlot'), quotaTrendsPanel: document.getElementById('quotaTrendsPanel'), refreshMonitorPanel: document.getElementById('refreshMonitorPanel'), breakdown: document.getElementById('breakdown'), sessionPagerHost: document.getElementById('sessionPagerHost'), sessionToolFilter: document.getElementById('sessionToolFilter'), sessionToolFilterItems: document.getElementById('sessionToolFilterItems'), sessionToolPrevious: document.getElementById('sessionToolPrevious'), sessionToolNext: document.getElementById('sessionToolNext'), serviceStatusPanel: document.getElementById('serviceStatusPanel'), limitsPanel: document.getElementById('limitsPanel'), trendsPanel: document.getElementById('trendsPanel'), viewSwitcher: document.getElementById('viewSwitcher'), pinButton: document.getElementById('pinButton'), utilityActions: document.getElementById('utilityActions'), settingsButton: document.getElementById('settingsButton'), settingsBackdrop: document.getElementById('settingsBackdrop'), settingsPanel: document.getElementById('settingsPanel'), settingsCloseButton: document.getElementById('settingsCloseButton'), settingsModalNav: document.getElementById('settingsModalNav'), languageInput: document.getElementById('languageInput'), currencyInput: document.getElementById('currencyInput'), currencyRateRow: document.getElementById('currencyRateRow'), currencyRateModeAuto: document.getElementById('currencyRateModeAuto'), currencyRateModeManual: document.getElementById('currencyRateModeManual'), currencyRateManualField: document.getElementById('currencyRateManualField'), currencyRateOverrideInput: document.getElementById('currencyRateOverrideInput'), currencyRateStatus: document.getElementById('currencyRateStatus'), hubUrlInput: document.getElementById('hubUrlInput'), secretInput: document.getElementById('secretInput'), deviceIdInput: document.getElementById('deviceIdInput'), limitProviderCheckboxes: document.getElementById('limitProviderCheckboxes'), limitsRefreshInput: document.getElementById('limitsRefreshInput'), showLimitSourceInput: document.getElementById('showLimitSourceInput'), maskLimitAccountEmailsInput: document.getElementById('maskLimitAccountEmailsInput'), showLimitUsedInputs: Array.from(document.querySelectorAll('input[name="showLimitUsed"]')), liveDotInput: document.getElementById('liveDotInput'), toolIconsInput: document.getElementById('toolIconsInput'), floatingBubbleInput: document.getElementById('floatingBubbleInput'), floatingBubbleTriggerInputs: Array.from(document.querySelectorAll('input[name="floatingBubbleTrigger"]')), floatingBubbleTriggerRow: document.getElementById('floatingBubbleTriggerRow'), floatingBubbleContentInput: document.getElementById('floatingBubbleContentInput'), floatingBubbleContentRow: document.getElementById('floatingBubbleContentRow'), floatingBubbleComposer: document.getElementById('floatingBubbleComposer'), floatingBubbleContent: document.getElementById('floatingBubbleContent'), discordRpcInput: document.getElementById('discordRpcInput'), windowBehaviorInput: document.getElementById('windowBehaviorInput'), keepAboveTaskbarInput: document.getElementById('keepAboveTaskbarInput'), keepAboveTaskbarRow: document.getElementById('keepAboveTaskbarRow'), showTrayIconInput: document.getElementById('showTrayIconInput'), showTrayProviderBadgeInput: document.getElementById('showTrayProviderBadgeInput'), hideAppIconInput: document.getElementById('hideAppIconInput'), hideAppIconRow: document.getElementById('hideAppIconRow'), hideAppIconOptions: document.getElementById('hideAppIconOptions'), trayModeInput: document.getElementById('trayModeInput'), trayContentInput: document.getElementById('trayContentInput'), trayComposer: document.getElementById('trayComposer'), windowToggleShortcutValue: document.getElementById('windowToggleShortcutValue'), windowToggleShortcutClearButton: document.getElementById('windowToggleShortcutClearButton'), windowToggleShortcutNote: document.getElementById('windowToggleShortcutNote'), glassInput: document.getElementById('glassInput'), blurInput: document.getElementById('blurInput'), zoomInput: document.getElementById('zoomInput'), resetGlassButton: document.getElementById('resetGlassButton'), resetDepthButton: document.getElementById('resetDepthButton'), resetZoomButton: document.getElementById('resetZoomButton'), saveSettingsButton: document.getElementById('saveSettingsButton'), clientDisplayList: document.getElementById('clientDisplayList'), wslScanInput: document.getElementById('wslScanInput'), wslScanRow: document.getElementById('wslScanRow'), wslPanel: document.getElementById('wslPanel'), openConfigButton: document.getElementById('openConfigButton'), exportAutoInput: document.getElementById('exportAutoInput'), exportAutoDetails: document.getElementById('exportAutoDetails'), exportAutoStatus: document.getElementById('exportAutoStatus'), exportDirLabel: document.getElementById('exportDirLabel'), exportPickDirButton: document.getElementById('exportPickDirButton'), exportIntervalInput: document.getElementById('exportIntervalInput'), exportNowButton: document.getElementById('exportNowButton'), refreshButton: document.getElementById('refreshButton'), minButton: document.getElementById('minButton'), closeButton: document.getElementById('closeButton'), floatingBubbleTab: document.getElementById('floatingBubbleTab'),
   subscriptionList: document.getElementById('subscriptionList'), subscriptionAddForm: document.getElementById('subscriptionAddForm'), subscriptionAddToggle: document.getElementById('subscriptionAddToggle'), subscriptionAddDetails: document.getElementById('subscriptionAddDetails'), subscriptionProviderInput: document.getElementById('subscriptionProviderInput'), subscriptionAccountInput: document.getElementById('subscriptionAccountInput'), subscriptionPlanNameInput: document.getElementById('subscriptionPlanNameInput'), subscriptionAmountInput: document.getElementById('subscriptionAmountInput'), subscriptionCurrencyInput: document.getElementById('subscriptionCurrencyInput'), subscriptionIntervalCountInput: document.getElementById('subscriptionIntervalCountInput'), subscriptionIntervalInput: document.getElementById('subscriptionIntervalInput'), subscriptionStartDateInput: document.getElementById('subscriptionStartDateInput'), subscriptionAutoRenewInput: document.getElementById('subscriptionAutoRenewInput'), subscriptionNextRenewalInput: document.getElementById('subscriptionNextRenewalInput'), subscriptionNote: document.getElementById('subscriptionNote'), subscriptionOrphanNotice: document.getElementById('subscriptionOrphanNotice'), subscriptionOrphanText: document.getElementById('subscriptionOrphanText'), subscriptionOrphanAdopt: document.getElementById('subscriptionOrphanAdopt'), subscriptionOrphanDiscard: document.getElementById('subscriptionOrphanDiscard'), subscriptionSyncError: document.getElementById('subscriptionSyncError'), subscriptionNextRenewalLabel: document.getElementById('subscriptionNextRenewalLabel'), subscriptionNextRenewalNote: document.getElementById('subscriptionNextRenewalNote'), subscriptionSubmit: document.getElementById('subscriptionSubmit'), subscriptionCancelEdit: document.getElementById('subscriptionCancelEdit'), subscriptionTotalRow: document.getElementById('subscriptionTotalRow'), subscriptionErrorMessage: document.getElementById('subscriptionErrorMessage'), subscriptionPlanFields: document.getElementById('subscriptionPlanFields'), subscriptionTopUpFields: document.getElementById('subscriptionTopUpFields'), subscriptionTopUpList: document.getElementById('subscriptionTopUpList'), subscriptionTopUpDateInput: document.getElementById('subscriptionTopUpDateInput'), subscriptionTopUpAmountInput: document.getElementById('subscriptionTopUpAmountInput'), subscriptionTopUpAddButton: document.getElementById('subscriptionTopUpAddButton'), subscriptionAmountRow: document.getElementById('subscriptionAmountRow'), subscriptionTopUpHeadingRow: document.getElementById('subscriptionTopUpHeadingRow'), subscriptionKindInputs: [...document.querySelectorAll('input[name="subscriptionKind"]')]
 };
 Object.assign(els, {
@@ -6933,24 +6933,88 @@ function syncSettingsModalChrome() {
 }
 
 let embeddedDashboardActive = true;
+let customMonitorPage = null;
+let embeddedDashboardTab = 'activity';
 let embeddedDashboardMeasureFrame = null;
 let embeddedDashboardLastPayloadKey = '';
+let embeddedDashboardLastControlKey = '';
+let quotaMonitorController = null;
+
+function ensureQuotaMonitorController() {
+  if (!quotaMonitorController && typeof window !== 'undefined' && window.TokenMonitorQuotaViews?.createQuotaMonitorController) {
+    quotaMonitorController = window.TokenMonitorQuotaViews.createQuotaMonitorController({
+      trendsRoot: els.quotaTrendsPanel,
+      refreshRoot: els.refreshMonitorPanel,
+      getSettings: () => state.settings,
+      saveSettings
+    });
+  }
+  return quotaMonitorController;
+}
+
+function setCustomMonitorPage(page) {
+  const next = (page === 'quota-trends' || page === 'refresh-monitor') ? page : null;
+  if (next) embeddedDashboardActive = false;
+  customMonitorPage = next;
+  els.shell?.classList.toggle('custom-monitor-page-open', Boolean(next));
+  els.quotaTrendsPanel?.classList.toggle('hidden', next !== 'quota-trends');
+  els.refreshMonitorPanel?.classList.toggle('hidden', next !== 'refresh-monitor');
+  sideNavRenderKey = '';
+  renderSideNav();
+  syncDashboardViewTabs();
+  syncEmbeddedDashboard();
+  ensureQuotaMonitorController()?.setActivePage(next);
+}
+
+function syncEmbeddedDashboardControl() {
+  if (typeof window.tokenMonitor?.setEmbeddedDashboardControl !== 'function') return;
+  const payload = { tab: embeddedDashboardTab, period: state.period };
+  const key = JSON.stringify(payload);
+  if (key === embeddedDashboardLastControlKey) return;
+  embeddedDashboardLastControlKey = key;
+  window.tokenMonitor.setEmbeddedDashboardControl(payload);
+}
+
+function syncDashboardViewTabs() {
+  if (!els.dashboardViewTabs) return;
+  const show = Boolean(!customMonitorPage && embeddedDashboardActive && isWideLayout() && typeof window.tokenMonitor?.setEmbeddedDashboardBounds === 'function');
+  els.dashboardViewTabs.classList.toggle('hidden', !show);
+  if (!show) return;
+  const tabs = Array.from(els.dashboardViewTabs.querySelectorAll('.tab'));
+  const activeIndex = Math.max(0, tabs.findIndex((tab) => tab.dataset.dashTab === embeddedDashboardTab));
+  els.dashboardViewTabs.style.setProperty('--period-count', String(tabs.length || 2));
+  els.dashboardViewTabs.style.setProperty('--period-index', String(activeIndex));
+  for (const tab of tabs) {
+    const active = tab.dataset.dashTab === embeddedDashboardTab;
+    tab.classList.toggle('active', active);
+    tab.setAttribute('aria-pressed', String(active));
+  }
+}
 
 function setEmbeddedDashboardActive(active) {
   const next = Boolean(active);
+  if (next && customMonitorPage) {
+    customMonitorPage = null;
+    els.shell?.classList.remove('custom-monitor-page-open');
+    els.quotaTrendsPanel?.classList.add('hidden');
+    els.refreshMonitorPanel?.classList.add('hidden');
+    ensureQuotaMonitorController()?.setActivePage(null);
+  }
   if (embeddedDashboardActive === next) {
+    syncDashboardViewTabs();
     syncEmbeddedDashboard();
     return;
   }
   embeddedDashboardActive = next;
   sideNavRenderKey = '';
   renderSideNav();
+  syncDashboardViewTabs();
   syncEmbeddedDashboard();
 }
 
 function shouldShowEmbeddedDashboard() {
   if (!els.homeDashboardSlot || typeof window.tokenMonitor?.setEmbeddedDashboardBounds !== 'function') return false;
-  if (!isWideLayout() || !embeddedDashboardActive) return false;
+  if (!isWideLayout() || !embeddedDashboardActive || customMonitorPage) return false;
   if (isSettingsPanelOpen() || state.floatingBubble.collapsed || state.viewSwitcherOpen || isRendererWindowHidden()) return false;
   if (els.monthPeriodMenu?.matches?.(':popover-open')) return false;
   if (document.getElementById('appUpdatePopover')?.matches?.(':popover-open')) return false;
@@ -6966,6 +7030,7 @@ function sendEmbeddedDashboardBounds(payload) {
 }
 
 function syncEmbeddedDashboard() {
+  syncDashboardViewTabs();
   if (!els.homeDashboardSlot || typeof window.tokenMonitor?.setEmbeddedDashboardBounds !== 'function') return;
   const show = shouldShowEmbeddedDashboard();
   els.shell.classList.toggle('home-dashboard-embedded', show);
@@ -6978,6 +7043,7 @@ function syncEmbeddedDashboard() {
     sendEmbeddedDashboardBounds({ visible: false });
     return;
   }
+  syncEmbeddedDashboardControl();
   if (embeddedDashboardMeasureFrame !== null) cancelAnimationFrame(embeddedDashboardMeasureFrame);
   embeddedDashboardMeasureFrame = requestAnimationFrame(() => {
     embeddedDashboardMeasureFrame = null;
@@ -7756,6 +7822,24 @@ function setViewSwitcherOpen(open, { focusMenu = false, focusDisclosure = false 
 
 const LANDSCAPE_SIDEBAR_VIEWS = ['session', 'model', 'project', 'limits'];
 
+function createSideNavSvgItem({ labelText, active, action, svg, onClick }) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = `side-nav-item${active ? ' is-current' : ''}`;
+  btn.dataset.action = action;
+  if (active) btn.setAttribute('aria-current', 'page');
+  const icon = document.createElement('span');
+  icon.className = 'side-nav-dashboard-icon';
+  icon.setAttribute('aria-hidden', 'true');
+  icon.innerHTML = svg;
+  const label = document.createElement('span');
+  label.className = 'side-nav-label';
+  label.textContent = labelText;
+  btn.append(icon, label);
+  btn.addEventListener('click', onClick);
+  return btn;
+}
+
 function renderSideNav() {
   if (!els.sideNav || !els.sideNavItems) return;
   const available = visibleBreakdownOrder();
@@ -7768,7 +7852,7 @@ function renderSideNav() {
   const hasEmbeddedDashboard = typeof window !== 'undefined' && typeof window.tokenMonitor?.setEmbeddedDashboardBounds === 'function';
   const hasDashboardLauncher = typeof window !== 'undefined' && typeof window.tokenMonitor?.openDashboard === 'function';
   const showDashboardItem = hasEmbeddedDashboard || hasDashboardLauncher;
-  const renderKey = JSON.stringify([currentId, embeddedDashboardActive, order.map(id => [id, viewLabelById(id)]),
+  const renderKey = JSON.stringify([currentId, embeddedDashboardActive, customMonitorPage, order.map(id => [id, viewLabelById(id)]),
     pluginPageOptions().map(page => [page.id, page.icon, page.identityIcon]),
     showDashboardItem ? t('dashboard.menuLabel') : '']);
   if (renderKey === sideNavRenderKey) return;
@@ -7776,32 +7860,46 @@ function renderSideNav() {
 
   const navItems = [];
   if (showDashboardItem) {
-    const dashBtn = document.createElement('button');
-    dashBtn.type = 'button';
-    dashBtn.className = `side-nav-item${embeddedDashboardActive ? ' is-current' : ''}`;
-    dashBtn.dataset.action = 'open-dashboard';
-    if (embeddedDashboardActive) dashBtn.setAttribute('aria-current', 'page');
-    const dashIcon = document.createElement('span');
-    dashIcon.className = 'side-nav-dashboard-icon';
-    dashIcon.setAttribute('aria-hidden', 'true');
-    dashIcon.innerHTML = '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>';
-    const dashLabel = document.createElement('span');
-    dashLabel.className = 'side-nav-label';
-    dashLabel.textContent = t('dashboard.menuLabel');
-    dashBtn.append(dashIcon, dashLabel);
-    dashBtn.addEventListener('click', () => {
-      if (isSettingsPanelOpen()) closeSettingsPanel();
-      if (hasEmbeddedDashboard && isWideLayout()) {
-        setEmbeddedDashboardActive(true);
-      } else if (hasDashboardLauncher) {
-        window.tokenMonitor.openDashboard();
+    navItems.push(createSideNavSvgItem({
+      labelText: t('dashboard.menuLabel'),
+      active: !customMonitorPage && embeddedDashboardActive,
+      action: 'open-dashboard',
+      svg: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>',
+      onClick: () => {
+        if (isSettingsPanelOpen()) closeSettingsPanel();
+        if (hasEmbeddedDashboard && isWideLayout()) {
+          setEmbeddedDashboardActive(true);
+        } else if (hasDashboardLauncher) {
+          window.tokenMonitor.openDashboard();
+        }
       }
-    });
-    navItems.push(dashBtn);
+    }));
   }
 
+  navItems.push(createSideNavSvgItem({
+    labelText: '额度走势',
+    active: customMonitorPage === 'quota-trends',
+    action: 'quota-trends',
+    svg: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="2 12 6 7 9.5 9.5 14 4"/><polyline points="11 4 14 4 14 7"/></svg>',
+    onClick: () => {
+      if (isSettingsPanelOpen()) closeSettingsPanel();
+      setCustomMonitorPage('quota-trends');
+    }
+  }));
+
+  navItems.push(createSideNavSvgItem({
+    labelText: '刷新监控',
+    active: customMonitorPage === 'refresh-monitor',
+    action: 'refresh-monitor',
+    svg: '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2a6 6 0 1 0 6 6"/><path d="M8 5a3 3 0 1 0 3 3"/><circle cx="8" cy="8" r="1" fill="currentColor"/><path d="M8 8l4-4"/></svg>',
+    onClick: () => {
+      if (isSettingsPanelOpen()) closeSettingsPanel();
+      setCustomMonitorPage('refresh-monitor');
+    }
+  }));
+
   for (const id of order) {
-    const active = !embeddedDashboardActive && id === currentId;
+    const active = !customMonitorPage && !embeddedDashboardActive && id === currentId;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `side-nav-item${active ? ' is-current' : ''}`;
@@ -7814,10 +7912,12 @@ function renderSideNav() {
     btn.append(label);
     btn.addEventListener('click', () => {
       if (isSettingsPanelOpen()) closeSettingsPanel();
+      const wasCustom = Boolean(customMonitorPage);
       const wasDashboard = embeddedDashboardActive;
+      if (wasCustom) setCustomMonitorPage(null);
       if (wasDashboard) setEmbeddedDashboardActive(false);
       if (id !== state.breakdown) renderBreakdownChange(id);
-      else if (wasDashboard) render();
+      else if (wasDashboard || wasCustom) render();
     });
     navItems.push(btn);
   }
@@ -9705,7 +9805,7 @@ function renderAppContent({ fromSearch = false } = {}) {
     for (const panel of [els.homePanel, els.breakdown, els.limitsPanel, els.trendsPanel, els.serviceStatusPanel,
       els.sessionDetail, els.sessionDetailHead, els.sessionPagerHost, els.sessionSearchHost, els.toolDetailFooter, els.projectBreakdownFooter, els.fixedPeriodMessage, els.viewBackRow]) panel?.classList.add('hidden');
     els.shell.classList.remove('home-mode', 'session-mode');
-    renderViewSwitcher(); if (typeof syncEmbeddedDashboard === 'function') syncEmbeddedDashboard(); signalContentReady();
+    renderViewSwitcher(); if (typeof syncEmbeddedDashboard === 'function') syncEmbeddedDashboard(); if (typeof quotaMonitorController !== 'undefined' && quotaMonitorController) quotaMonitorController.onStatsPush(); signalContentReady();
     return;
   }
   if (!state.stats) {
@@ -10115,6 +10215,7 @@ function setPeriod(period) {
   }
   state.period = next;
   state.sessionPage = 0;
+  if (typeof syncEmbeddedDashboardControl === 'function') syncEmbeddedDashboardControl();
   if (fixedPeriodRangesApi.isDerived(next) && state.fixedPeriodHistoryFailed) {
     void warmFixedPeriodHistory({ retryFailed: true, renderOnComplete: true });
   }
@@ -10142,6 +10243,9 @@ function setBreakdown(breakdown, options = {}) {
 }
 
 function renderBreakdownChange(breakdown, options = {}) {
+  if (typeof customMonitorPage !== 'undefined' && customMonitorPage) {
+    setCustomMonitorPage(null);
+  }
   if (typeof embeddedDashboardActive !== 'undefined' && embeddedDashboardActive) {
     embeddedDashboardActive = false;
     sideNavRenderKey = '';
@@ -17061,6 +17165,16 @@ els.pinButton.addEventListener('click', (event) => {
   saveSettings({ windowBehavior: nextWindowBehavior(currentWindowBehavior()) });
 });
 els.settingsCloseButton?.addEventListener('click', () => closeSettingsPanel({ restoreFocus: true }));
+els.dashboardViewTabs?.addEventListener('click', (event) => {
+  const tab = event.target.closest('.tab[data-dash-tab]');
+  if (!tab) return;
+  const nextTab = tab.dataset.dashTab;
+  if (nextTab !== 'activity' && nextTab !== 'trends') return;
+  if (embeddedDashboardTab === nextTab) return;
+  embeddedDashboardTab = nextTab;
+  syncDashboardViewTabs();
+  syncEmbeddedDashboardControl();
+});
 els.settingsBackdrop?.addEventListener('click', () => closeSettingsPanel());
 document.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape' || !isSettingsPanelOpen()) return;

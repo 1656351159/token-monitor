@@ -59,7 +59,12 @@ contextBridge.exposeInMainWorld('tokenMonitor', {
     ready: () => ipcRenderer.send('dashboard:ready'),
     openAppSettings: () => ipcRenderer.send('dashboard:openAppSettings'),
     minimize: () => ipcRenderer.send('dashboard:minimize'),
-    close: () => ipcRenderer.send('dashboard:close')
+    close: () => ipcRenderer.send('dashboard:close'),
+    onControl: (callback) => {
+      const listener = (_event, payload) => { try { callback(payload); } catch (_) {} };
+      ipcRenderer.on('dashboard:control', listener);
+      return () => ipcRenderer.removeListener('dashboard:control', listener);
+    }
   },
   getSyncContentStatus: (refresh = true) => ipcRenderer.invoke('syncContent:status', refresh),
   previewSyncContent: (kind) => ipcRenderer.invoke('syncContent:preview', kind),
@@ -339,7 +344,12 @@ contextBridge.exposeInMainWorld('tokenMonitor', {
   },
   minimize: () => ipcRenderer.send('window:minimize'),
   close: () => ipcRenderer.send('window:close'),
-  setEmbeddedDashboardBounds: (payload) => ipcRenderer.send('dashboard:setEmbeddedBounds', payload)
+  setEmbeddedDashboardBounds: (payload) => ipcRenderer.send('dashboard:setEmbeddedBounds', payload),
+  setEmbeddedDashboardControl: (payload) => ipcRenderer.send('dashboard:setEmbeddedControl', payload),
+  getQuotaMonitorHistory: (options) => ipcRenderer.invoke('quotaMonitor:getHistory', options),
+  getGlobalResetRadar: (options) => ipcRenderer.invoke('quotaMonitor:getGlobalRadar', options),
+  refreshQuotaMonitorNow: () => ipcRenderer.invoke('quotaMonitor:refreshNow'),
+  openExternalUrl: (url) => ipcRenderer.invoke('quotaMonitor:openExternal', url)
 });
 
 // Trusted plugin UI shares this renderer. This is routing, not plugin isolation.

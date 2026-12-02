@@ -152,6 +152,35 @@ function createLimitsHistoryStore(filePath, { now = Date.now, onError = () => {}
       return { persistent: false, range, windows: windows.map(({ key, window, unit, balance }) => ({ key, window, unit, balance, points: [] })) };
     }
   }
+  async function queryMonitorRange(scope, providers = [], options = {}) {
+    const entries = [];
+    for (const provider of providers || []) {
+      const account = provider.accountDisplayName || provider.accountEmail || provider.accountName || provider.accountLabel || '';
+      const providerLabel = provider.label || provider.provider || '';
+      for (const window of provider.windows || []) {
+        const reading = historyWindow(window);
+        if (!reading) continue;
+        const key = ['credits', 'spend'].includes(window.metric)
+          ? JSON.stringify([limitWindowKey(window), window.currency || 'credits']) : limitWindowKey(window);
+        entries.push({
+          id: windowId(scope, provider, window, reading),
+          key,
+          window,
+          provider: provider.provider,
+          providerLabel,
+          account,
+          unit: reading.unit,
+          balance: reading.balance
+        });
+      }
+    }
+    try {
+      return await rpc('queryMonitorRange', [entries, options, now(), adoptions(scope, providers || [])]);
+    } catch (error) {
+      onError(error);
+      return { persistent: false, span: options?.span || '24h', now: now(), from: now(), windows: [], refills: [] };
+    }
+  }
   async function flush() { if (worker && !closed) await rpc('flush', []); }
   async function close() {
     if (!worker || closed) { closed = true; return; }
@@ -166,6 +195,6 @@ function createLimitsHistoryStore(filePath, { now = Date.now, onError = () => {}
     if (Atomics.wait(new Int32Array(shutdown), 0, 0, 3000) === 'timed-out') onError(new Error('Quota history shutdown timed out'));
     closed = true;
   }
-  return { record, query, flush, close, closeSync };
+  return { record, query, queryMonitorRange, flush, close, closeSync };
 }
 module.exports = { createLimitsHistoryStore, historyWindow };

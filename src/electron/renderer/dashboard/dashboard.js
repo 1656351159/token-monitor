@@ -5752,4 +5752,33 @@ function handleDashboardFocus() {
 
 window.addEventListener('focus', handleDashboardFocus);
 
+window.tokenMonitor?.dashboard?.onControl?.((payload) => {
+  if (!payload || typeof payload !== 'object') return;
+  let changed = false;
+  if ((payload.tab === 'activity' || payload.tab === 'trends') && state.tab !== payload.tab) {
+    hideTooltip();
+    state.tab = payload.tab;
+    state.motion = 'entry';
+    els.tabs.forEach((x) => x.classList.toggle('active', x.dataset.tab === payload.tab));
+    syncSegIndicator(els.tabsContainer);
+    changed = true;
+  }
+  if (typeof payload.period === 'string' && payload.period && state.periodKey !== payload.period) {
+    hideTooltip();
+    closeDrawer();
+    state.periodKey = payload.period;
+    state.motion = 'update';
+    els.periodSelect?.querySelectorAll('.seg-btn').forEach((b) => {
+      const active = b.dataset.period === payload.period;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', String(active));
+    });
+    syncSegIndicator(els.periodSelect);
+    if (payload.period === 'allTime') allTimeSessions?.ensure?.();
+    ensureSyncedSessionPages?.();
+    changed = true;
+  }
+  if (changed) render();
+});
+
 boot();

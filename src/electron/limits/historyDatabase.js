@@ -565,6 +565,80 @@ function createHistoryDatabase(filePath, { onError = () => {} } = {}) {
         distribution: result, summaryOnly: new Date(`${range.day}T00:00:00`).getTime() < detailSince };
     }) };
   }
-  return { record, query, adopt, close() { database.close(); } };
+  const MONITOR_SPAN_MS = {
+    '1h': 60 * 60 * 1000,
+    '5h': 5 * 60 * 60 * 1000,
+    '24h': 24 * 60 * 60 * 1000,
+    '7d': 7 * 24 * 60 * 60 * 1000,
+    '30d': 30 * 24 * 60 * 60 * 1000
+  };
+  function extractHistoricalRefills(entry, allPoints) {
+    const refills = [];
+    for (let i = 1; i < allPoints.length; i += 1) {
+      const prev = allPoints[i - 1];
+      const curr = allPoints[i];
+      if (!Number.isFinite(prev?.value) || !Number.isFinite(curr?.value)) continue;
+      const isBalance = entry.balance !== false;
+      const resetAdvanced = Number.isFinite(prev.reset) && Number.isFinite(curr.reset) && curr.reset > prev.reset + 60_000;
+      const balanceJumped = isBalance ? curr.value > prev.value + 5 : curr.value < prev.value - 5;
+      if (!resetAdvanced && !balanceJumped) continue;
+      refills.push({
+        at: curr.at,
+        provider: entry.provider || '',
+        providerLabel: entry.providerLabel || entry.provider || '',
+        account: entry.account || '',
+        windowKey: entry.key,
+        windowLabel: entry.window?.label || entry.key,
+        unit: entry.unit || 'pp',
+        balance: isBalance,
+        fromValue: prev.value,
+        toValue: curr.value,
+        resetAt: Number.isFinite(curr.reset) ? curr.reset : null,
+        reason: resetAdvanced ? 'reset' : 'jump'
+      });
+    }
+    return refills;
+  }
+  function queryMonitorRange(windows, options = {}, now = Date.now(), mappings = []) {
+    try { adopt(mappings, now); }
+    catch { /* Keep readable history even if adoption fails. */ }
+    if (maintainedDay !== dayKey(now)) transaction(() => {}, now);
+    const span = MONITOR_SPAN_MS[options?.span] ? options.span : '24h';
+    const spanMs = MONITOR_SPAN_MS[span];
+    const detailSince = retentionStart(now, 180);
+    const from = Math.max(detailSince, now - spanMs);
+    const refillFrom = Math.max(detailSince, now - 30 * 24 * 60 * 60 * 1000);
+    const dailySinceKey = dayKey(Math.max(retentionStart(now, 730), now - 30 * 24 * 60 * 60 * 1000));
+    const refills = [];
+    const results = windows.map(entry => {
+      const series = points(entry.id, from, now, true);
+      const refillPoints = from <= refillFrom ? series : points(entry.id, refillFrom, now, false);
+      refills.push(...extractHistoricalRefills(entry, refillPoints));
+      const daily = sql(`SELECT day, value, observations, uncertain, unallocated, resets, first_at, last_at, first_value, last_value
+        FROM daily WHERE stream = ? AND day >= ? ORDER BY day ASC`).all(entry.id, dailySinceKey);
+      return {
+        key: entry.key,
+        provider: entry.provider,
+        providerLabel: entry.providerLabel || entry.provider,
+        account: entry.account || '',
+        window: entry.window,
+        unit: entry.unit,
+        balance: entry.balance,
+        points: series,
+        daily
+      };
+    });
+    refills.sort((a, b) => b.at - a.at);
+    return {
+      persistent: persistent && !saveFailed,
+      span,
+      now,
+      from,
+      detailSince,
+      windows: results,
+      refills: refills.slice(0, 200)
+    };
+  }
+  return { record, query, queryMonitorRange, adopt, close() { database.close(); } };
 }
 module.exports = { createHistoryDatabase, retentionStart };

@@ -2945,9 +2945,7 @@ html.dash-embedded {
   --dash-header-padding-block: 4px;
 }
 html.dash-embedded .dash-header {
-  -webkit-app-region: no-drag;
-  padding-block: 2px 8px;
-  padding-inline: 4px;
+  display: none;
 }
 html.dash-embedded .dash-brand-mark,
 html.dash-embedded .dash-header-actions,
@@ -2956,6 +2954,7 @@ html.dash-embedded #closeBtn {
   display: none;
 }
 html.dash-embedded .dash-workspace {
+  padding-top: 2px;
   padding-inline: 4px;
   padding-bottom: 12px;
 }

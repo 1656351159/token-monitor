@@ -18,6 +18,11 @@
         </div>
         <div class="title-controls">
           <div id="pluginPageActions" class="plugin-page-actions hidden"></div>
+          <nav id="dashboardViewTabs" class="tabs dashboard-view-tabs hidden" aria-label="Dashboard views">
+            <span class="tab-indicator" aria-hidden="true"></span>
+            <button class="tab active" type="button" data-dash-tab="activity" data-i18n="dashboard.tab.activity">Overview</button>
+            <button class="tab" type="button" data-dash-tab="trends" data-i18n="dashboard.tab.trends">Trends</button>
+          </nav>
           <nav id="periodTabs" class="tabs" aria-label="Period tabs" data-i18n-aria-label="periodRange.tabsTitle">
             <span class="tab-indicator" aria-hidden="true"></span>
             <button class="tab active" data-period="today" data-period-slot="today">DAY</button>
@@ -1697,6 +1702,8 @@
       <section id="pluginMainPanel" class="plugin-main-panel hidden"></section>
       <section id="homePanel" class="home-panel hidden"></section>
       <div id="homeDashboardSlot" class="home-dashboard-slot hidden" aria-label="Usage Dashboard"></div>
+      <section id="quotaTrendsPanel" class="quota-monitor-panel hidden" aria-label="Quota Trends"></section>
+      <section id="refreshMonitorPanel" class="quota-monitor-panel hidden" aria-label="Refresh Monitor"></section>
       <div id="sessionSearchHost" class="session-search-host hidden">
         <div class="session-search" role="search">
           <span class="session-search-field-icon" aria-hidden="true"></span>
@@ -1993,6 +2000,7 @@
   <script src="limits/providerOwners/opencode.js"></script>
   <script src="limits/providerOwners/thirdparty.js"></script>
   <script src="limits/providerOwners/workbuddy.js"></script>
+  <script src="quotaMonitorViews.js"></script>
   <script src="app.js"></script>
   </body>
 </html>

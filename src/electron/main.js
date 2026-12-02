@@ -418,7 +418,10 @@ const {
   windowBehaviorSelection
 } = require('./windowBehavior');
 const { createTaskbarZOrderKeeper, taskbarZOrderEnabled } = require('./windowsTaskbarZOrder');
+const { syncWindowsDesktopLayer } = require('./windowsDesktopLayer');
 const { subscribeForegroundChange } = require('./windowsForegroundHook');
+const { createGlobalResetRadar } = require('./limits/globalResetRadar');
+const { clampThreshold: clampQuotaMonitorThreshold, createQuotaMonitorNotifier } = require('./limits/monitorNotifier');
 const {
   normalizeWindowToggleShortcut,
   windowToggleShortcutAction,
@@ -805,6 +808,10 @@ function defaultSettings() {
     showLimitSource: parseBoolean(process.env.TOKEN_MONITOR_SHOW_LIMIT_SOURCE, false),
     maskLimitAccountEmails: false,
     limitsHistoryOpenMode: 'hover',
+    quotaMonitorNotifyOfficialDrop: true,
+    quotaMonitorNotifyLocalRefill: true,
+    quotaMonitorNotifyLowQuota: true,
+    quotaMonitorLowThreshold: 15,
     claudePrepaidBalanceEnabled: parseBoolean(process.env.TOKEN_MONITOR_CLAUDE_PREPAID_BALANCE, true),
     claudeCliFallbackEnabled: true,
     antigravityQuotaSource: 'cli',
@@ -2219,6 +2226,10 @@ function readSettings() {
     merged.codexResetForecastEnabled = parseBoolean(merged.codexResetForecastEnabled, false);
     merged.workbuddyQuotaTotalEnabled = parseBoolean(merged.workbuddyQuotaTotalEnabled, false);
     merged.limitsHistoryOpenMode = ['hover', 'click', 'off'].includes(merged.limitsHistoryOpenMode) ? merged.limitsHistoryOpenMode : 'hover';
+    merged.quotaMonitorNotifyOfficialDrop = parseBoolean(merged.quotaMonitorNotifyOfficialDrop, true);
+    merged.quotaMonitorNotifyLocalRefill = parseBoolean(merged.quotaMonitorNotifyLocalRefill, true);
+    merged.quotaMonitorNotifyLowQuota = parseBoolean(merged.quotaMonitorNotifyLowQuota, true);
+    merged.quotaMonitorLowThreshold = clampQuotaMonitorThreshold(merged.quotaMonitorLowThreshold, 15);
     merged.showCodexAdditionalLimits = parseBoolean(merged.showCodexAdditionalLimits, true);
     merged.opencodeLocalLimitsEnabled = parseBoolean(merged.opencodeLocalLimitsEnabled, false);
     delete merged.workbuddyLocalAppEnabled;
@@ -2683,6 +2694,9 @@ function applyWindowSettings() {
   if (typeof mainWindow.setFocusable === 'function') mainWindow.setFocusable(behavior.focusable);
   if (typeof mainWindow.setSkipTaskbar === 'function') mainWindow.setSkipTaskbar(skipTaskbarForSettings(settings));
   if (!behavior.focusable && typeof mainWindow.blur === 'function') mainWindow.blur();
+  if (typeof syncWindowsDesktopLayer === 'function') {
+    syncWindowsDesktopLayer(mainWindow, behavior.mode === 'desktop');
+  }
   syncTaskbarZOrder();
 }
 
@@ -2802,6 +2816,52 @@ let latestStats = null;
 let latestStatsSource = null;
 let limitsHistoryStore = null;
 let limitsHistoryController = null;
+let quotaMonitorPollTimer = null;
+let globalRadarPollTimer = null;
+const globalResetRadar = createGlobalResetRadar();
+const quotaMonitorNotifier = createQuotaMonitorNotifier({
+  notify: ({ title, body }) => {
+    if (Notification.isSupported()) {
+      new Notification({ title, body }).show();
+    }
+  }
+});
+
+function quotaMonitorPrefs(source = settings) {
+  return {
+    notifyOfficialDrop: source?.quotaMonitorNotifyOfficialDrop !== false,
+    notifyLocalRefill: source?.quotaMonitorNotifyLocalRefill !== false,
+    notifyLowQuota: source?.quotaMonitorNotifyLowQuota !== false,
+    lowQuotaThreshold: clampQuotaMonitorThreshold(source?.quotaMonitorLowThreshold, 15)
+  };
+}
+
+function startQuotaMonitorTimers() {
+  if (!quotaMonitorPollTimer) {
+    quotaMonitorPollTimer = setInterval(() => {
+      if (quitRequested || settings?.limitsEnabled === false) return;
+      if (deviceRuntimeHandle?.refreshLimits) {
+        void Promise.resolve(deviceRuntimeHandle.refreshLimits({ all: true }, 'quota-monitor')).catch(() => {});
+      }
+      if (pluginRuntime?.refreshLimits) {
+        void Promise.resolve(pluginRuntime.refreshLimits()).catch(() => {});
+      }
+    }, 60_000);
+    quotaMonitorPollTimer.unref?.();
+  }
+  if (!globalRadarPollTimer) {
+    const pollRadar = async () => {
+      if (quitRequested) return;
+      try {
+        const radar = await globalResetRadar.get();
+        quotaMonitorNotifier.evaluateGlobalRadar(radar, quotaMonitorPrefs());
+      } catch (_) {}
+    };
+    void pollRadar();
+    globalRadarPollTimer = setInterval(() => { void pollRadar(); }, 5 * 60 * 1000);
+    globalRadarPollTimer.unref?.();
+  }
+}
 
 function getLimitsHistoryStore() {
   if (!limitsHistoryStore) limitsHistoryStore = createLimitsHistoryStore(path.join(app.getPath('userData'), 'limits-history.sqlite'), {
@@ -4888,6 +4948,9 @@ function sendPush(payload, options = {}) {
     getAccountPresentationSync().notifyStats(latestStats);
     const visibleStats = electronPresentationStats(latestStats);
     getLimitsHistoryStore().record(currentHubStatsIdentity(), visibleStats.limits);
+    if (typeof quotaMonitorNotifier !== 'undefined' && typeof quotaMonitorPrefs === 'function') {
+      quotaMonitorNotifier.evaluateLimits(visibleStats.limits, quotaMonitorPrefs());
+    }
     limitsHistoryController?.refresh();
     migrateCodexAdditionalLimits(visibleStats);
     if (wantsRenderer || wantsDashboard) {
@@ -8472,6 +8535,7 @@ app.whenReady().then(() => {
   applyEffectiveRates();                 // use cache/defaults immediately, avoid first-paint gap
   refreshExchangeRates();                // non-blocking: only fetches when stale
   rateRefreshTimer = setInterval(() => { refreshExchangeRates(); }, 6 * 60 * 60 * 1000);
+  startQuotaMonitorTimers();
   syncDockSurfaces();
   ipcMain.handle('settings:get', () => settingsForRenderer());
   ipcMain.handle('appearance:getBackgroundImage', () => getBackgroundImage(app.getPath('userData')));
@@ -8959,6 +9023,10 @@ app.whenReady().then(() => {
       showLimitSource: parseBoolean(patch.showLimitSource ?? settings.showLimitSource, false),
       maskLimitAccountEmails: parseBoolean(patch.maskLimitAccountEmails ?? settings.maskLimitAccountEmails, false),
       limitsHistoryOpenMode: ['hover', 'click', 'off'].includes(patch.limitsHistoryOpenMode ?? settings.limitsHistoryOpenMode) ? (patch.limitsHistoryOpenMode ?? settings.limitsHistoryOpenMode) : 'hover',
+      quotaMonitorNotifyOfficialDrop: parseBoolean(patch.quotaMonitorNotifyOfficialDrop ?? settings.quotaMonitorNotifyOfficialDrop, true),
+      quotaMonitorNotifyLocalRefill: parseBoolean(patch.quotaMonitorNotifyLocalRefill ?? settings.quotaMonitorNotifyLocalRefill, true),
+      quotaMonitorNotifyLowQuota: parseBoolean(patch.quotaMonitorNotifyLowQuota ?? settings.quotaMonitorNotifyLowQuota, true),
+      quotaMonitorLowThreshold: clampQuotaMonitorThreshold(patch.quotaMonitorLowThreshold ?? settings.quotaMonitorLowThreshold, 15),
       claudePrepaidBalanceEnabled: parseBoolean(patch.claudePrepaidBalanceEnabled ?? settings.claudePrepaidBalanceEnabled, true),
       claudeCliFallbackEnabled: parseBoolean(patch.claudeCliFallbackEnabled ?? settings.claudeCliFallbackEnabled, true),
       antigravityQuotaSource: normalizeAntigravityQuotaSource(patch.antigravityQuotaSource ?? settings.antigravityQuotaSource),
@@ -9706,10 +9774,73 @@ app.whenReady().then(() => {
     return true;
   });
   ipcMain.handle('dashboard:getHistory', (_event, options) => getDashboardHistory(options));
+  ipcMain.handle('quotaMonitor:getHistory', async (_event, options = {}) => {
+    const visibleStats = electronPresentationStats(latestStats);
+    const providers = (visibleStats?.limits?.providers || []).map((row) => ({
+      ...row,
+      label: historyProviderCatalog.find((entry) => entry.id === row.provider)?.label || row.label || row.provider
+    }));
+    const scope = currentHubStatsIdentity();
+    const result = await getLimitsHistoryStore().queryMonitorRange(scope, providers, { span: options?.span || '24h' });
+    const liveRefills = quotaMonitorNotifier.getLiveRefills();
+    const seen = new Set();
+    const mergedRefills = [...liveRefills, ...(result.refills || [])].filter((item) => {
+      const k = `${item.provider}|${item.windowKey}|${Math.floor((item.at || 0) / 60_000)}`;
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    }).sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 200);
+    return { ...result, providers, refills: mergedRefills };
+  });
+  ipcMain.handle('quotaMonitor:getGlobalRadar', async (_event, options = {}) => {
+    const radar = await globalResetRadar.get({ force: options?.force === true });
+    quotaMonitorNotifier.evaluateGlobalRadar(radar, quotaMonitorPrefs());
+    return radar;
+  });
+  ipcMain.handle('quotaMonitor:refreshNow', async () => {
+    const tasks = [];
+    if (deviceRuntimeHandle?.refreshLimits) tasks.push(Promise.resolve(deviceRuntimeHandle.refreshLimits({ all: true }, 'quota-monitor')).catch(() => {}));
+    if (pluginRuntime?.refreshLimits) tasks.push(Promise.resolve(pluginRuntime.refreshLimits()).catch(() => {}));
+    await Promise.all(tasks);
+    return true;
+  });
+  const QUOTA_MONITOR_EXTERNAL_HOSTS = new Set([
+    'x.com',
+    'www.x.com',
+    'twitter.com',
+    'www.twitter.com',
+    'antigravity-resets.com',
+    'www.antigravity-resets.com',
+    'varunreset.com',
+    'www.varunreset.com',
+    'agyresets.com',
+    'www.agyresets.com',
+    'codex-resets.com',
+    'www.codex-resets.com'
+  ]);
+  function isAllowedQuotaMonitorExternalUrl(value) {
+    if (isAllowedExternalUrl(value)) return true;
+    try {
+      const parsed = new URL(String(value || ''));
+      return parsed.protocol === 'https:' && QUOTA_MONITOR_EXTERNAL_HOSTS.has(parsed.hostname.toLowerCase());
+    } catch (_) {
+      return false;
+    }
+  }
+  ipcMain.handle('quotaMonitor:openExternal', (_event, url) => {
+    if (typeof url === 'string' && isAllowedQuotaMonitorExternalUrl(url)) {
+      void shell.openExternal(url);
+      return true;
+    }
+    return false;
+  });
   ipcMain.handle('stats:fixedPeriod', (_event, ...args) => getSyncedFixedPeriod(...args));
   ipcMain.on('dashboard:ready', (event) => {
     if (typeof embeddedDashboardView !== 'undefined' && embeddedDashboardView && event.sender === embeddedDashboardView.webContents) {
       embeddedDashboardReady = true;
+      if (typeof lastEmbeddedDashboardControl !== 'undefined' && lastEmbeddedDashboardControl) {
+        embeddedDashboardView.webContents.send('dashboard:control', lastEmbeddedDashboardControl);
+      }
       return;
     }
     const win = BrowserWindow.fromWebContents(event.sender);
@@ -9733,6 +9864,18 @@ app.whenReady().then(() => {
   });
   ipcMain.on('dashboard:minimize', (event) => { BrowserWindow.fromWebContents(event.sender)?.minimize(); });
   ipcMain.on('dashboard:close', (event) => { BrowserWindow.fromWebContents(event.sender)?.close(); });
+  let lastEmbeddedDashboardControl = null;
+  ipcMain.on('dashboard:setEmbeddedControl', (event, payload) => {
+    if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) return;
+    if (!payload || typeof payload !== 'object') return;
+    const next = { ...(lastEmbeddedDashboardControl || {}) };
+    if (payload.tab === 'activity' || payload.tab === 'trends') next.tab = payload.tab;
+    if (typeof payload.period === 'string' && payload.period) next.period = payload.period;
+    lastEmbeddedDashboardControl = next;
+    if (embeddedDashboardView && !embeddedDashboardView.webContents.isDestroyed() && embeddedDashboardReady) {
+      embeddedDashboardView.webContents.send('dashboard:control', next);
+    }
+  });
   ipcMain.on('dashboard:setEmbeddedBounds', (event, payload) => {
     if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) return;
     if (!payload?.visible
@@ -9941,6 +10084,8 @@ app.on('before-quit', () => {
   resetMacWidgetReloadThrottle();
   if (rateRefreshTimer) clearInterval(rateRefreshTimer);
   if (appUpdateBackgroundTimer) clearInterval(appUpdateBackgroundTimer);
+  if (quotaMonitorPollTimer) clearInterval(quotaMonitorPollTimer);
+  if (globalRadarPollTimer) clearInterval(globalRadarPollTimer);
   stopTaskbarZOrderKeeper();
   unregisterWindowToggleShortcut();
   edgeDockController?.stop();

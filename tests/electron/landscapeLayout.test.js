@@ -22,19 +22,24 @@ test('main window defaults to landscape bounds and supports wide max limits', ()
   assert.ok(result.WINDOW_LIMITS.maxWidth >= 2000, 'WINDOW_LIMITS.maxWidth should allow ultrawide resizing');
   assert.doesNotMatch(main, /ipcMain\.handle\('window:toggleLayoutMode'/);
   assert.match(main, /ipcMain\.on\('dashboard:setEmbeddedBounds'/);
+  assert.match(main, /ipcMain\.on\('dashboard:setEmbeddedControl'/);
+  assert.match(main, /syncWindowsDesktopLayer/);
   assert.match(main, /function isDashboardWebContents\(/);
 });
 
-test('preload exposes setEmbeddedDashboardBounds and removes toggleLayoutMode', () => {
+test('preload exposes setEmbeddedDashboardBounds and setEmbeddedDashboardControl without toggleLayoutMode', () => {
   const preload = read('src', 'electron', 'preload.js');
   assert.doesNotMatch(preload, /toggleLayoutMode:/);
   assert.match(preload, /setEmbeddedDashboardBounds:\s*\(payload\)\s*=>\s*ipcRenderer\.send\('dashboard:setEmbeddedBounds',\s*payload\)/);
+  assert.match(preload, /setEmbeddedDashboardControl:\s*\(payload\)\s*=>\s*ipcRenderer\.send\('dashboard:setEmbeddedControl',\s*payload\)/);
+  assert.match(preload, /onControl:\s*\(callback\)\s*=>/);
 });
 
-test('renderer index.html includes left sidebar, workspace container, home dashboard slot, and settings modal chrome without layoutModeButton', () => {
+test('renderer index.html includes left sidebar, workspace container, dashboard view tabs, home dashboard slot, and settings modal chrome without layoutModeButton', () => {
   const html = read('src', 'electron', 'renderer', 'index.html');
   assert.doesNotMatch(html, /id="layoutModeButton"/);
   for (const id of [
+    'dashboardViewTabs',
     'settingsBackdrop',
     'settingsModalHeader',
     'settingsCloseButton',
@@ -46,6 +51,7 @@ test('renderer index.html includes left sidebar, workspace container, home dashb
   ]) {
     assert.match(html, new RegExp(`id="${id}"`), `missing #${id} in index.html`);
   }
+  assert.match(html, /<nav id="dashboardViewTabs"[\s\S]*<nav id="periodTabs"/);
   assert.match(html, /<div class="workspace-main">[\s\S]*<section class="total-panel">[\s\S]*<div id="homeDashboardSlot"[\s\S]*<div id="sessionPagerHost"/);
 });
 
@@ -53,7 +59,7 @@ test('renderer app.js opens dashboard in-page via embeddedDashboardActive and un
   const app = read('src', 'electron', 'renderer', 'app.js');
   assert.match(app, /let embeddedDashboardActive = true;/);
   assert.match(app, /function setEmbeddedDashboardActive\(/);
-  assert.match(app, /if \(!isWideLayout\(\) \|\| !embeddedDashboardActive\) return false;/);
+  assert.match(app, /if \(!isWideLayout\(\) \|\| !embeddedDashboardActive \|\| customMonitorPage\) return false;/);
   assert.match(app, /const LANDSCAPE_SIDEBAR_VIEWS = \['session', 'model', 'project', 'limits'\];/);
   assert.match(app, /function periodTabText\(/);
   assert.doesNotMatch(app, /layoutModeButton/);
