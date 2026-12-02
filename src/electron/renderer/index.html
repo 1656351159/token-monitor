@@ -23,6 +23,22 @@
             <button class="tab active" type="button" data-dash-tab="activity" data-i18n="dashboard.tab.activity">Overview</button>
             <button class="tab" type="button" data-dash-tab="trends" data-i18n="dashboard.tab.trends">Trends</button>
           </nav>
+          <button id="customRangeButton" class="custom-range-button" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="customRangePopover">自定义</button>
+          <div id="customRangePopover" class="custom-range-popover hidden" popover="manual" role="dialog" aria-label="自定义日期范围">
+            <div class="custom-range-presets">
+              <button type="button" class="custom-range-preset" data-custom-preset="3d">近 3 天</button>
+              <button type="button" class="custom-range-preset" data-custom-preset="14d">近 14 天</button>
+              <button type="button" class="custom-range-preset" data-custom-preset="prevMonth">上月</button>
+            </div>
+            <div class="custom-range-fields">
+              <label class="custom-range-field"><span>开始</span><input id="customRangeStart" type="date" /></label>
+              <label class="custom-range-field"><span>结束</span><input id="customRangeEnd" type="date" /></label>
+            </div>
+            <div class="custom-range-actions">
+              <button id="customRangeCancel" type="button" class="custom-range-btn">取消</button>
+              <button id="customRangeApply" type="button" class="custom-range-btn is-primary">应用</button>
+            </div>
+          </div>
           <nav id="periodTabs" class="tabs" aria-label="Period tabs" data-i18n-aria-label="periodRange.tabsTitle">
             <span class="tab-indicator" aria-hidden="true"></span>
             <button class="tab active" data-period="today" data-period-slot="today">DAY</button>

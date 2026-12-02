@@ -440,6 +440,12 @@ const els = {
 Object.assign(els, {
   sessionSortToggle: document.getElementById('sessionSortToggle'),
   sessionMetricToggle: document.getElementById('sessionMetricToggle'),
+  customRangeButton: document.getElementById('customRangeButton'),
+  customRangePopover: document.getElementById('customRangePopover'),
+  customRangeStart: document.getElementById('customRangeStart'),
+  customRangeEnd: document.getElementById('customRangeEnd'),
+  customRangeApply: document.getElementById('customRangeApply'),
+  customRangeCancel: document.getElementById('customRangeCancel'),
   sessionSearchToggle: document.getElementById('sessionSearchToggle'),
   sessionSearchHost: document.getElementById('sessionSearchHost'),
   sessionSearchInput: document.getElementById('sessionSearchInput'),
@@ -7031,6 +7037,7 @@ function shouldShowEmbeddedDashboard() {
   if (!isWideLayout() || !embeddedDashboardActive || customMonitorPage) return false;
   if (isSettingsPanelOpen() || state.floatingBubble.collapsed || state.viewSwitcherOpen || isRendererWindowHidden()) return false;
   if (els.monthPeriodMenu?.matches?.(':popover-open')) return false;
+  if (els.customRangePopover?.matches?.(':popover-open')) return false;
   if (document.getElementById('appUpdatePopover')?.matches?.(':popover-open')) return false;
   if (document.getElementById('syncContentDialog')?.open) return false;
   return true;
@@ -10220,7 +10227,9 @@ function publishViewState() {
 }
 
 function setPeriod(period) {
-  const next = normalizeInitialViewValue(period, viewPeriodValues, state.period);
+  const next = fixedPeriodRangesApi?.isCustomRange?.(period)
+    ? period
+    : normalizeInitialViewValue(period, viewPeriodValues, state.period);
   if (next === state.period) {
     if (fixedPeriodRangesApi.isDerived(next) && state.fixedPeriodHistoryFailed) {
       void warmFixedPeriodHistory({ retryFailed: true, renderOnComplete: true });
@@ -12106,6 +12115,7 @@ resetPeriodTabs.addEventListener('click', () => {
 });
 
 function ensureVisiblePeriod(order) {
+  if (fixedPeriodRangesApi?.isCustomRange?.(state.period)) return;
   if (!order.includes(state.period) && setPeriod(order[0])) followOpenSessionToPeriod();
 }
 
@@ -12140,7 +12150,9 @@ function syncPeriodTabs() {
     periodTabs.classList.toggle('custom-period-tabs', custom);
   }
   const tabs = Array.from(periodTabs.querySelectorAll('.tab'));
-  const activeSlot = custom ? state.period : fixedPeriodRangesApi.slotForSelection(state.period);
+  const isCustomPeriod = Boolean(fixedPeriodRangesApi?.isCustomRange?.(state.period));
+  periodTabs.classList.toggle('has-custom-period', isCustomPeriod);
+  const activeSlot = isCustomPeriod ? '' : (custom ? state.period : fixedPeriodRangesApi.slotForSelection(state.period));
   const activeIndex = Math.max(0, tabs.findIndex(tab => (tab.dataset.periodSlot || tab.dataset.period) === activeSlot));
   periodTabs.style.setProperty('--period-index', String(activeIndex));
   if (!custom) {
@@ -12149,11 +12161,18 @@ function syncPeriodTabs() {
     syncPeriodMenu();
   }
   for (const tab of tabs) {
-    const active = (tab.dataset.periodSlot || tab.dataset.period) === activeSlot;
+    const active = !isCustomPeriod && (tab.dataset.periodSlot || tab.dataset.period) === activeSlot;
     tab.textContent = periodTabText(tab.dataset.period);
     tab.classList.toggle('active', active);
     tab.setAttribute('aria-pressed', String(active));
     syncPeriodButtonName(tab, tab.dataset.period);
+  }
+  if (els.customRangeButton) {
+    els.customRangeButton.classList.toggle('active', isCustomPeriod);
+    els.customRangeButton.setAttribute('aria-pressed', String(isCustomPeriod));
+    els.customRangeButton.textContent = isCustomPeriod
+      ? fixedPeriodRangesApi.displayLabel(state.period)
+      : '自定义';
   }
 }
 
@@ -17775,6 +17794,103 @@ els.sessionMetricToggle?.addEventListener('click', (event) => {
   els.breakdown.scrollTop = 0;
   render();
 });
+
+function setCustomRangePopoverOpen(open) {
+  const popover = els.customRangePopover;
+  const button = els.customRangeButton;
+  if (!popover || !button) return;
+  const shouldOpen = Boolean(open);
+  if (shouldOpen) {
+    const today = fixedPeriodRangesApi.localDayKey();
+    const existing = fixedPeriodRangesApi.parseCustomRange?.(state.period);
+    const defaultStart = existing?.start || fixedPeriodRangesApi.dayKeyAddDays?.(today, -6) || today;
+    const defaultEnd = existing?.end || today;
+    if (els.customRangeStart) {
+      els.customRangeStart.max = today;
+      els.customRangeStart.value = defaultStart;
+    }
+    if (els.customRangeEnd) {
+      els.customRangeEnd.max = today;
+      els.customRangeEnd.value = defaultEnd;
+    }
+    popover.classList.remove('hidden');
+    if (typeof popover.showPopover === 'function' && !popover.matches(':popover-open')) {
+      try { popover.showPopover(); } catch (_) {}
+    }
+    const rect = button.getBoundingClientRect();
+    const popWidth = Math.max(248, popover.offsetWidth || 260);
+    const left = Math.max(10, Math.min(window.innerWidth - popWidth - 10, rect.left));
+    popover.style.left = `${Math.round(left)}px`;
+    popover.style.top = `${Math.round(rect.bottom + 6)}px`;
+  } else {
+    if (typeof popover.hidePopover === 'function' && popover.matches(':popover-open')) {
+      try { popover.hidePopover(); } catch (_) {}
+    }
+    popover.classList.add('hidden');
+  }
+  button.setAttribute('aria-expanded', String(shouldOpen));
+  if (typeof syncEmbeddedDashboard === 'function') syncEmbeddedDashboard();
+}
+
+function applyCustomRangeSelection(startKey, endKey) {
+  if (!startKey || !endKey) return;
+  const start = startKey <= endKey ? startKey : endKey;
+  const end = startKey <= endKey ? endKey : startKey;
+  const selection = `custom:${start}:${end}`;
+  if (!fixedPeriodRangesApi.isCustomRange?.(selection)) return;
+  setCustomRangePopoverOpen(false);
+  const snapshot = captureBreakdownMotion();
+  setPeriod(selection);
+  syncPeriodTabs();
+  followOpenSessionToPeriod();
+  state.rowSignature = '';
+  state.periodMotionActive = true;
+  render();
+  state.periodMotionActive = false;
+  animateBreakdownFrom(snapshot, { duration: periodBreakdownMotionDuration(), synchronized: true });
+}
+
+if (els.customRangeButton && els.customRangePopover) {
+  els.customRangeButton.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const isOpen = els.customRangePopover.matches(':popover-open') || !els.customRangePopover.classList.contains('hidden');
+    setCustomRangePopoverOpen(!isOpen);
+  });
+  els.customRangeCancel?.addEventListener('click', () => setCustomRangePopoverOpen(false));
+  els.customRangeApply?.addEventListener('click', () => {
+    applyCustomRangeSelection(els.customRangeStart?.value, els.customRangeEnd?.value);
+  });
+  els.customRangePopover.addEventListener('click', (event) => {
+    const presetBtn = event.target.closest('[data-custom-preset]');
+    if (!presetBtn) return;
+    const today = fixedPeriodRangesApi.localDayKey();
+    const kind = presetBtn.dataset.customPreset;
+    let start = today;
+    let end = today;
+    if (kind === '3d') {
+      start = fixedPeriodRangesApi.dayKeyAddDays?.(today, -2) || today;
+    } else if (kind === '14d') {
+      start = fixedPeriodRangesApi.dayKeyAddDays?.(today, -13) || today;
+    } else if (kind === 'prevMonth') {
+      const nowDate = new Date();
+      const firstPrev = new Date(nowDate.getFullYear(), nowDate.getMonth() - 1, 1);
+      const lastPrev = new Date(nowDate.getFullYear(), nowDate.getMonth(), 0);
+      start = fixedPeriodRangesApi.localDayKey(firstPrev);
+      end = fixedPeriodRangesApi.localDayKey(lastPrev);
+    }
+    applyCustomRangeSelection(start, end);
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (els.customRangePopover.classList.contains('hidden')) return;
+    if (els.customRangePopover.contains(event.target) || els.customRangeButton.contains(event.target)) return;
+    setCustomRangePopoverOpen(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !els.customRangePopover.classList.contains('hidden')) {
+      setCustomRangePopoverOpen(false);
+    }
+  });
+}
 els.sessionSearchToggle?.addEventListener('click', () => {
   const open = !state.sessionSearchOpen;
   setSessionSearchOpen(open, { focus: open });

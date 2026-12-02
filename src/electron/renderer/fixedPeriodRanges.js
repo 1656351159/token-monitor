@@ -89,8 +89,22 @@
     return true;
   }
 
+  function parseCustomRange(value) {
+    if (typeof value !== 'string' || !value.startsWith('custom:')) return null;
+    const parts = value.slice(7).split(':');
+    if (parts.length !== 2) return null;
+    const start = normalizeDateKey(parts[0]);
+    const end = normalizeDateKey(parts[1]);
+    if (!start || !end || start > end) return null;
+    return { start, end };
+  }
+
+  function isCustomRange(value) {
+    return parseCustomRange(value) !== null;
+  }
+
   function isDerived(value) {
-    return value === 'yesterday' || value === 'week' || value === 'last7' || value === 'last30';
+    return value === 'yesterday' || value === 'week' || value === 'last7' || value === 'last30' || isCustomRange(value);
   }
 
   function slotForSelection(value) {
@@ -98,6 +112,10 @@
   }
 
   function displayLabel(value) {
+    const custom = parseCustomRange(value);
+    if (custom) {
+      return `${custom.start.slice(5).replace('-', '/')}–${custom.end.slice(5).replace('-', '/')}`;
+    }
     return LABELS[value] || LABELS.today;
   }
 
@@ -109,6 +127,8 @@
   }
 
   function rangeForSelection(selection, options = {}) {
+    const custom = parseCustomRange(selection);
+    if (custom) return custom;
     const todayKey = normalizeDateKey(options.todayKey) || localDayKey(options.now);
     if (!todayKey) return null;
     if (selection === 'yesterday') {
@@ -790,7 +810,9 @@
     fixedPeriodDeviceSnapshots,
     fixedPeriodSnapshot,
     fixedPeriodSnapshotFromDevices,
+    isCustomRange,
     isDerived,
+    parseCustomRange,
     joinDeviceHistorySources,
     localDayKey,
     nativeRangeSnapshot,
