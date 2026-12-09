@@ -452,6 +452,7 @@ Object.assign(els, {
   customRangeApply: document.getElementById('customRangeApply'),
   customRangeCancel: document.getElementById('customRangeCancel'),
   limitsProviderTabs: document.getElementById('limitsProviderTabs'),
+  limitsFullPoolHistory: document.getElementById('limitsFullPoolHistory'),
   sessionSearchToggle: document.getElementById('sessionSearchToggle'),
   sessionSearchHost: document.getElementById('sessionSearchHost'),
   sessionSearchInput: document.getElementById('sessionSearchInput'),
@@ -5760,9 +5761,24 @@ function resolveLimitsProviderFilter(orderedProviders, visibleProviderEntries) {
   return (firstActive || orderedProviders[0]).id;
 }
 
+let limitsFullPoolHistoryController = null;
+let limitsFullPoolHistoryContext = null;
+
+function ensureLimitsFullPoolHistory() {
+  if (!limitsFullPoolHistoryController && els.limitsFullPoolHistory && window.TokenMonitorLimitsFullPoolHistory?.createController) {
+    limitsFullPoolHistoryController = window.TokenMonitorLimitsFullPoolHistory.createController({
+      container: els.limitsFullPoolHistory,
+      getContext: () => limitsFullPoolHistoryContext
+    });
+  }
+  return limitsFullPoolHistoryController;
+}
+
 function hideLimitsProviderTabs() {
-  if (!els.limitsProviderTabs) return;
-  els.limitsProviderTabs.classList.add('hidden');
+  if (els.limitsProviderTabs) els.limitsProviderTabs.classList.add('hidden');
+  limitsFullPoolHistoryContext = { visible: false, orderedProviders: [], visibleProviderEntries: new Map(), activeFilter: 'all', stats: state.stats };
+  limitsFullPoolHistoryController?.hide();
+  els.limitsFullPoolHistory?.classList.add('hidden');
 }
 
 function syncLimitsProviderTabs(orderedProviders, visibleProviderEntries, activeFilter) {
@@ -5776,7 +5792,20 @@ function syncLimitsProviderTabs(orderedProviders, visibleProviderEntries, active
     && orderedProviders.length > 0
   );
   els.limitsProviderTabs.classList.toggle('hidden', !show);
-  if (!show) return;
+  limitsFullPoolHistoryContext = {
+    visible: show,
+    orderedProviders,
+    visibleProviderEntries,
+    activeFilter,
+    stats: state.stats
+  };
+  if (show) {
+    ensureLimitsFullPoolHistory()?.render();
+  } else {
+    limitsFullPoolHistoryController?.hide();
+    els.limitsFullPoolHistory?.classList.add('hidden');
+    return;
+  }
   const showIcons = toolIconsEnabled(state.settings?.showToolIcons);
   const allLabel = currentLocale().startsWith('zh') ? '全部' : 'All';
   const items = orderedProviders.map(({ id, label }) => ({
