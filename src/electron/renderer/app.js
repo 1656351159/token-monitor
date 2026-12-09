@@ -373,6 +373,11 @@ state.toolPreferenceSourceSignature = '';
 state.customScanPathErrors = new Map();
 state.limitProviderRenderSignature = '';
 state.limitPanelRenderSignature = '';
+const LIMITS_PROVIDER_FILTER_KEY = 'tokenMonitor.limitsProviderFilter';
+state.limitsProviderFilter = (() => {
+  try { return localStorage.getItem(LIMITS_PROVIDER_FILTER_KEY) || ''; } catch (_) { return ''; }
+})();
+state.limitsProviderTabsSignature = '';
 state.settingsPushRevision = 0;
 state.limitProviderSelectionRevision = 0;
 state.pendingLimitProviderSelection = null;
@@ -446,6 +451,7 @@ Object.assign(els, {
   customRangeEnd: document.getElementById('customRangeEnd'),
   customRangeApply: document.getElementById('customRangeApply'),
   customRangeCancel: document.getElementById('customRangeCancel'),
+  limitsProviderTabs: document.getElementById('limitsProviderTabs'),
   sessionSearchToggle: document.getElementById('sessionSearchToggle'),
   sessionSearchHost: document.getElementById('sessionSearchHost'),
   sessionSearchInput: document.getElementById('sessionSearchInput'),
@@ -5732,6 +5738,121 @@ function animateLimitResets(snapshot) {
   limitResetAnimator.animate(els.limitsPanel, snapshot);
 }
 
+function limitsProviderEntriesHealthy(entries) {
+  return Array.isArray(entries) && entries.some((entry) => entry && (entry.status === 'ok' || (Array.isArray(entry.windows) && entry.windows.length > 0)));
+}
+
+function limitsProviderPillTone(entries) {
+  if (!Array.isArray(entries) || entries.length === 0) return 'idle';
+  if (entries.some((entry) => entry && entry.status === 'ok' && !entry.stale)) return 'ok';
+  if (entries.some((entry) => entry && (entry.status === 'ok' || (Array.isArray(entry.windows) && entry.windows.length > 0)))) return 'warn';
+  if (entries.some((entry) => entry && (entry.status === 'error' || entry.status === 'rateLimited'))) return 'warn';
+  return 'idle';
+}
+
+function resolveLimitsProviderFilter(orderedProviders, visibleProviderEntries) {
+  if (!isWideLayout() || orderedProviders.length <= 1) return 'all';
+  if (state.limitsProviderFilter === 'all') return 'all';
+  if (state.limitsProviderFilter && orderedProviders.some(({ id }) => id === state.limitsProviderFilter)) {
+    return state.limitsProviderFilter;
+  }
+  const firstActive = orderedProviders.find(({ id }) => limitsProviderEntriesHealthy(visibleProviderEntries.get(id)));
+  return (firstActive || orderedProviders[0]).id;
+}
+
+function hideLimitsProviderTabs() {
+  if (!els.limitsProviderTabs) return;
+  els.limitsProviderTabs.classList.add('hidden');
+}
+
+function syncLimitsProviderTabs(orderedProviders, visibleProviderEntries, activeFilter) {
+  if (!els.limitsProviderTabs) return;
+  const show = Boolean(
+    !customMonitorPage
+    && !embeddedDashboardActive
+    && state.breakdown === 'limits'
+    && !isSettingsPanelOpen()
+    && isWideLayout()
+    && orderedProviders.length > 0
+  );
+  els.limitsProviderTabs.classList.toggle('hidden', !show);
+  if (!show) return;
+  const showIcons = toolIconsEnabled(state.settings?.showToolIcons);
+  const allLabel = currentLocale().startsWith('zh') ? '全部' : 'All';
+  const items = orderedProviders.map(({ id, label }) => ({
+    id,
+    label,
+    color: limitProviderColor(id),
+    tone: limitsProviderPillTone(visibleProviderEntries.get(id)),
+    icon: showIcons ? iconKindFor({ key: id }, 'limits') : { kind: 'dot' }
+  }));
+  const signature = JSON.stringify({
+    activeFilter,
+    allLabel,
+    items: items.map(({ id, label, color, tone, icon }) => [id, label, color, tone, icon.kind, icon.iconClass || ''])
+  });
+  if (state.limitsProviderTabsSignature === signature && els.limitsProviderTabs.children.length > 0) return;
+  state.limitsProviderTabsSignature = signature;
+
+  const nodes = [];
+  for (const item of items) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'limits-provider-pill';
+    button.setAttribute('role', 'tab');
+    button.dataset.limitProviderTab = item.id;
+    button.style.setProperty('--provider-accent', item.color);
+    const active = activeFilter === item.id;
+    button.classList.toggle('is-active', active);
+    button.setAttribute('aria-selected', String(active));
+
+    if (item.icon.kind === 'icon' && item.icon.iconClass) {
+      const icon = document.createElement('span');
+      icon.className = `row-icon ${item.icon.iconClass} limits-provider-pill-icon`;
+      icon.setAttribute('aria-hidden', 'true');
+      button.append(icon);
+    } else {
+      const dot = document.createElement('span');
+      dot.className = 'limits-provider-pill-color';
+      dot.style.background = item.color;
+      dot.setAttribute('aria-hidden', 'true');
+      button.append(dot);
+    }
+
+    const text = document.createElement('span');
+    text.className = 'limits-provider-pill-label';
+    text.textContent = item.label;
+    button.append(text);
+
+    const toneDot = document.createElement('span');
+    toneDot.className = `limits-provider-pill-dot is-${item.tone}`;
+    toneDot.setAttribute('aria-hidden', 'true');
+    button.append(toneDot);
+
+    nodes.push(button);
+  }
+
+  if (items.length > 1) {
+    const divider = document.createElement('span');
+    divider.className = 'limits-provider-divider';
+    divider.setAttribute('aria-hidden', 'true');
+    nodes.push(divider);
+
+    const allButton = document.createElement('button');
+    allButton.type = 'button';
+    allButton.className = 'limits-provider-pill limits-provider-pill-all';
+    allButton.setAttribute('role', 'tab');
+    allButton.dataset.limitProviderTab = 'all';
+    const allActive = activeFilter === 'all';
+    allButton.classList.toggle('is-active', allActive);
+    allButton.setAttribute('aria-selected', String(allActive));
+    allButton.textContent = allLabel;
+    nodes.push(allButton);
+  }
+
+  els.limitsProviderTabs.replaceChildren(...nodes);
+}
+
 function renderLimits() {
   if (!els.limitsPanel) return;
   if (codexAccountControl.deferRender(els.limitsPanel)) return;
@@ -5753,12 +5874,24 @@ function renderLimits() {
       : [{ provider: id, status: 'disabled', windows: [] }];
     return [id, providerEntries];
   }));
+  const activeFilter = typeof resolveLimitsProviderFilter === 'function'
+    ? resolveLimitsProviderFilter(orderedProviders, visibleProviderEntries)
+    : 'all';
+  if (typeof syncLimitsProviderTabs === 'function') {
+    syncLimitsProviderTabs(orderedProviders, visibleProviderEntries, activeFilter);
+  }
+  const rows = activeFilter === 'all'
+    ? orderedProviders
+    : orderedProviders.filter(({ id }) => id === activeFilter);
+  els.limitsPanel.classList?.toggle('is-single-provider', activeFilter !== 'all' && rows.length === 1);
+  els.limitsPanel.classList?.toggle('is-all-providers', activeFilter === 'all' && rows.length > 1);
   const renderSignature = JSON.stringify({
     locale: currentLocale(),
     minute: Math.floor(Date.now() / 60000),
     mode: state.mode,
     hubUrl: state.settings?.hubUrl || '',
     deviceId: state.settings?.deviceId || '',
+    activeFilter,
     settings: [
       state.settings?.showLimitSource === true,
       state.settings?.maskLimitAccountEmails === true,
@@ -5780,13 +5913,13 @@ function renderLimits() {
       state.codexResetForecastBusy,
       state.codexResetForecast || null
     ],
-    providerOrder: orderedProviders.map(({ id }) => id),
-    presentation: orderedProviders.map(({ id }) => [id, limitProviderColor(id), state.pluginCatalog?.limits?.modules?.find(module => module.id === id)?.presentation]),
-    providers: [...visibleProviderEntries.entries()]
+    providerOrder: rows.map(({ id }) => id),
+    presentation: rows.map(({ id }) => [id, limitProviderColor(id), state.pluginCatalog?.limits?.modules?.find(module => module.id === id)?.presentation]),
+    providers: rows.map(({ id }) => [id, visibleProviderEntries.get(id)])
   });
   if (
     state.limitPanelRenderSignature === renderSignature
-    && els.limitsPanel.children.length === orderedProviders.length
+    && els.limitsPanel.children.length === rows.length
   ) {
     // View changes intentionally reuse the rendered Limits DOM. Replaying the
     // entrance motion here keeps that cache from swallowing the normal bar fill.
@@ -5796,7 +5929,6 @@ function renderLimits() {
   const resetMotionSnapshot = captureLimitResetMotion();
   state.limitPanelRenderSignature = renderSignature;
   const nodes = [];
-  const rows = orderedProviders;
   if (rows.length === 0) {
     rendererDom.reconcileChildren(els.limitsPanel, []);
     return;
@@ -6982,6 +7114,8 @@ function setCustomMonitorPage(page) {
   sideNavRenderKey = '';
   renderSideNav();
   syncDashboardViewTabs();
+  if (next) hideLimitsProviderTabs();
+  else if (state.breakdown === 'limits' && !embeddedDashboardActive) renderLimits();
   syncEmbeddedDashboard();
   ensureQuotaMonitorController()?.setActivePage(next);
 }
@@ -7022,6 +7156,8 @@ function setEmbeddedDashboardActive(active) {
   }
   if (embeddedDashboardActive === next) {
     syncDashboardViewTabs();
+    if (next) hideLimitsProviderTabs();
+    else if (state.breakdown === 'limits' && !customMonitorPage) renderLimits();
     syncEmbeddedDashboard();
     return;
   }
@@ -7029,6 +7165,8 @@ function setEmbeddedDashboardActive(active) {
   sideNavRenderKey = '';
   renderSideNav();
   syncDashboardViewTabs();
+  if (next) hideLimitsProviderTabs();
+  else if (state.breakdown === 'limits' && !customMonitorPage) renderLimits();
   syncEmbeddedDashboard();
 }
 
@@ -9939,6 +10077,7 @@ function renderAppContent({ fromSearch = false } = {}) {
   if (state.breakdown !== 'home') { hideHomeActivityTooltip(); hideHomeTrendTooltip(); }
   if (state.breakdown !== 'trends') hideTrendTooltip();
   if (state.breakdown === 'status') ensureServiceStatusTicker(); else stopServiceStatusTicker();
+  if (state.breakdown !== 'limits' || customMonitorPage || embeddedDashboardActive) hideLimitsProviderTabs();
   if (state.breakdown === 'home') {
     els.breakdown.classList.add('hidden');
     els.serviceStatusPanel?.classList.add('hidden');
@@ -17208,6 +17347,15 @@ els.dashboardViewTabs?.addEventListener('click', (event) => {
   embeddedDashboardTab = nextTab;
   syncDashboardViewTabs();
   syncEmbeddedDashboardControl();
+});
+els.limitsProviderTabs?.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-limit-provider-tab]');
+  if (!button) return;
+  const next = String(button.dataset.limitProviderTab || '');
+  if (!next || state.limitsProviderFilter === next) return;
+  state.limitsProviderFilter = next;
+  try { localStorage.setItem(LIMITS_PROVIDER_FILTER_KEY, next); } catch (_) {}
+  renderLimits();
 });
 els.settingsBackdrop?.addEventListener('click', () => closeSettingsPanel());
 document.addEventListener('keydown', (event) => {
