@@ -1,8 +1,10 @@
 (() => {
-  const STORAGE_KEY = 'tokenMonitor.fullPoolUsdHistory.v1';
-  const MAX_POINTS_PER_PROVIDER = 120;
+  const STORAGE_KEY = 'tokenMonitor.fullPoolUsdHistory.v2';
+  const LEGACY_STORAGE_KEY = 'tokenMonitor.fullPoolUsdHistory.v1';
+  const MAX_POINTS_PER_SERIES = 120;
   const FIVE_HOURS_MS = 5 * 3600 * 1000;
   const SEVEN_DAYS_MS = 7 * 24 * 3600 * 1000;
+  const ONE_DAY_MS = 24 * 3600 * 1000;
 
   const PROVIDER_CLIENT_ALIASES = {
     codex: ['codex'],
@@ -57,8 +59,23 @@
     return `${pct >= 10 ? pct.toFixed(1).replace(/\.0$/, '') : pct.toFixed(1)}%`;
   }
 
+  function localDateKey(ms) {
+    const d = new Date(ms);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function startOfLocalDay(ms) {
+    const d = new Date(ms);
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  }
+
   function loadStore() {
     try {
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
       return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
     } catch (_) {
@@ -84,6 +101,57 @@
     if (win.kind === 'session') return true;
     const text = `${win.key || ''} ${win.label || ''}`.toLowerCase();
     return /5-?h|5\s*hour|session|5小时/.test(text);
+  }
+
+  function antigravityPoolForWindow(win) {
+    const text = `${win?.group || ''} ${win?.pool || ''} ${win?.modelGroup || ''} ${win?.key || ''} ${win?.label || ''}`.toLowerCase();
+    if (/claude|gpt|openai|sonnet|opus/.test(text)) return 'claude_gpt';
+    if (/gemini/.test(text)) return 'gemini';
+    return 'default';
+  }
+
+  function poolLabel(providerId, providerLabel, poolId) {
+    if (providerId === 'antigravity') {
+      if (poolId === 'gemini') return 'Gemini';
+      if (poolId === 'claude_gpt') return 'Claude & GPT';
+    }
+    return providerLabel || providerId;
+  }
+
+  function poolsForProvider(providerId, providerLabel, entries) {
+    if (providerId !== 'antigravity') {
+      return [{ poolId: 'default', seriesKey: providerId, label: providerLabel || providerId }];
+    }
+    const found = new Set();
+    for (const rec of (Array.isArray(entries) ? entries : [])) {
+      for (const win of (Array.isArray(rec?.windows) ? rec.windows : [])) {
+        const p = antigravityPoolForWindow(win);
+        if (p !== 'default') found.add(p);
+      }
+    }
+    if (found.size === 0) {
+      return [{ poolId: 'default', seriesKey: providerId, label: providerLabel || providerId }];
+    }
+    const ordered = ['gemini', 'claude_gpt'].filter((id) => found.has(id));
+    return ordered.map((poolId) => ({
+      poolId,
+      seriesKey: `${providerId}:${poolId}`,
+      label: poolLabel(providerId, providerLabel, poolId)
+    }));
+  }
+
+  function windowMatchesPool(providerId, win, poolId) {
+    if (providerId !== 'antigravity' || poolId === 'default') return true;
+    const p = antigravityPoolForWindow(win);
+    return p === poolId || p === 'default';
+  }
+
+  function modelMatchesPool(providerId, poolId, modelName) {
+    if (providerId !== 'antigravity' || poolId === 'default') return true;
+    const name = String(modelName || '').toLowerCase();
+    if (poolId === 'gemini') return /gemini/.test(name);
+    if (poolId === 'claude_gpt') return /claude|gpt|sonnet|opus|haiku|o1|o3|o4/.test(name);
+    return true;
   }
 
   function windowUsedPercent(win) {
@@ -120,66 +188,195 @@
     return PROVIDER_CLIENT_ALIASES[providerId] || [providerId];
   }
 
-  function collectProviderSessions(stats, providerId) {
+  function parseTs(raw) {
+    if (typeof raw === 'number' && Number.isFinite(raw) && raw > 0) return raw > 1e12 ? raw : raw * 1000;
+    if (typeof raw === 'string' && raw) {
+      const parsed = Date.parse(raw);
+      if (Number.isFinite(parsed) && parsed > 0) return parsed;
+    }
+    return 0;
+  }
+
+  function sessionPoolShare(session, providerId, poolId) {
+    if (providerId !== 'antigravity' || poolId === 'default') return 1;
+    const models = session?.models;
+    if (models && typeof models === 'object') {
+      let matched = 0;
+      let total = 0;
+      for (const [mName, val] of Object.entries(models)) {
+        const tokens = typeof val === 'number' ? val : Number(val?.tokens ?? val?.totalTokens ?? 0);
+        if (!Number.isFinite(tokens) || tokens <= 0) continue;
+        total += tokens;
+        if (modelMatchesPool(providerId, poolId, mName)) matched += tokens;
+      }
+      if (total > 0) return matched / total;
+    }
+    if (session?.latestModel) {
+      return modelMatchesPool(providerId, poolId, session.latestModel) ? 1 : 0;
+    }
+    return 1;
+  }
+
+  function collectTodaySessions(stats, providerId, poolId) {
     const aliases = new Set(clientAliasesForProvider(providerId));
-    const seen = new Set();
+    const list = Array.isArray(stats?.periods?.today?.sessions) ? stats.periods.today.sessions : [];
     const out = [];
-    const periods = [stats?.periods?.month, stats?.periods?.today, stats?.periods?.allTime].filter(Boolean);
-    for (const period of periods) {
-      const list = Array.isArray(period.sessions) ? period.sessions : [];
-      for (const s of list) {
-        if (!s || typeof s !== 'object') continue;
-        const client = String(s.client || s.tool || '').toLowerCase();
-        if (!aliases.has(client)) continue;
-        const id = String(s.sessionId || s.id || s.key || `${client}|${s.startedAt || s.lastUsedAt || ''}|${s.totalTokens || 0}`);
-        if (seen.has(id)) continue;
-        seen.add(id);
-        const cost = Number(s.costUsd ?? s.cost ?? 0);
-        const tsRaw = s.lastUsedAt || s.updatedAt || s.timestamp || s.startedAt;
-        const ts = typeof tsRaw === 'number' ? (tsRaw > 1e12 ? tsRaw : tsRaw * 1000) : Date.parse(String(tsRaw || ''));
-        if (Number.isFinite(cost) && cost > 0 && Number.isFinite(ts)) {
-          out.push({ ts, cost });
-        }
+    for (const s of list) {
+      if (!s || typeof s !== 'object') continue;
+      const client = String(s.client || s.tool || '').toLowerCase();
+      if (!aliases.has(client)) continue;
+      const cost = Number(s.costUsd ?? s.cost ?? 0);
+      if (!Number.isFinite(cost) || cost <= 0) continue;
+      const share = sessionPoolShare(s, providerId, poolId);
+      if (share <= 0) continue;
+      const endTs = parseTs(s.lastUsedAt || s.updatedAt || s.timestamp || s.startedAt);
+      const startTs = parseTs(s.startedAt) || endTs;
+      if (endTs > 0) {
+        out.push({ startTs: Math.min(startTs, endTs), endTs, cost: cost * share });
       }
     }
-    out.sort((a, b) => a.ts - b.ts);
     return out;
   }
 
-  function sumClientCostFromPeriod(period, providerId) {
-    if (!period || !period.clientCosts) return 0;
+  function sumTodayPeriodCost(stats, providerId, poolId) {
+    const today = stats?.periods?.today;
+    if (!today) return 0;
+    if (providerId === 'antigravity' && poolId !== 'default' && today.modelCosts && typeof today.modelCosts === 'object') {
+      let modelSum = 0;
+      for (const [modelName, rawCost] of Object.entries(today.modelCosts)) {
+        const val = Number(rawCost || 0);
+        if (Number.isFinite(val) && val > 0 && modelMatchesPool(providerId, poolId, modelName)) {
+          modelSum += val;
+        }
+      }
+      if (modelSum > 0) {
+        // Never exceed antigravity's total clientCost when available.
+        const clientCap = sumClientCostFromMap(today.clientCosts, providerId);
+        return clientCap > 0 ? Math.min(modelSum, clientCap) : modelSum;
+      }
+    }
+    return sumClientCostFromMap(today.clientCosts, providerId);
+  }
+
+  function sumClientCostFromMap(map, providerId) {
+    if (!map || typeof map !== 'object') return 0;
     const aliases = clientAliasesForProvider(providerId);
     let total = 0;
     for (const alias of aliases) {
-      const val = Number(period.clientCosts[alias] || 0);
+      const val = Number(map[alias] || 0);
       if (Number.isFinite(val) && val > 0) total += val;
     }
     return total;
   }
 
-  function estimateWindowCostUsd(sessions, stats, providerId, windowStartMs, endMs, isWeekly) {
-    if (sessions.length > 0) {
-      let sum = 0;
-      for (const s of sessions) {
-        if (s.ts >= windowStartMs && s.ts <= endMs + 60_000) sum += s.cost;
+  function sumDayRowCost(dayRow, providerId, poolId) {
+    if (!dayRow || typeof dayRow !== 'object') return 0;
+    if (providerId === 'antigravity' && poolId !== 'default' && dayRow.models && typeof dayRow.models === 'object') {
+      let mSum = 0;
+      for (const [modelName, entry] of Object.entries(dayRow.models)) {
+        const cost = Number(entry?.cost ?? entry?.costUsd ?? 0);
+        if (Number.isFinite(cost) && cost > 0 && modelMatchesPool(providerId, poolId, modelName)) {
+          mSum += cost;
+        }
       }
-      if (sum > 0) return sum;
+      if (mSum > 0) {
+        const clientCost = sumDayRowClientCost(dayRow, providerId);
+        return clientCost > 0 ? Math.min(mSum, clientCost) : mSum;
+      }
     }
-    // Fallback to period clientCosts for live estimates when session timestamps are absent.
-    if (Math.abs(Date.now() - endMs) < 15 * 60_000) {
-      const fallback = isWeekly
-        ? sumClientCostFromPeriod(stats?.periods?.month, providerId) || sumClientCostFromPeriod(stats?.periods?.today, providerId)
-        : sumClientCostFromPeriod(stats?.periods?.today, providerId);
-      if (fallback > 0) return fallback;
+    return sumDayRowClientCost(dayRow, providerId);
+  }
+
+  function sumDayRowClientCost(dayRow, providerId) {
+    const clients = dayRow?.clients;
+    if (!clients || typeof clients !== 'object') return 0;
+    const aliases = clientAliasesForProvider(providerId);
+    let total = 0;
+    if (Array.isArray(clients)) {
+      for (const c of clients) {
+        if (aliases.includes(String(c?.client || c?.id || '').toLowerCase())) {
+          const val = Number(c?.cost ?? c?.costUsd ?? 0);
+          if (Number.isFinite(val) && val > 0) total += val;
+        }
+      }
+    } else {
+      for (const alias of aliases) {
+        const entry = clients[alias];
+        const val = typeof entry === 'number' ? entry : Number(entry?.cost ?? entry?.costUsd ?? 0);
+        if (Number.isFinite(val) && val > 0) total += val;
+      }
     }
-    return 0;
+    return total;
+  }
+
+  function buildDailyCostMap(stats, dashboardHistory, providerId, poolId) {
+    const map = new Map();
+    const sources = [stats?.historyPreview?.days, dashboardHistory?.days].filter(Boolean);
+    for (const src of sources) {
+      const rows = Array.isArray(src) ? src : Object.entries(src).map(([date, row]) => ({ date, ...row }));
+      for (const row of rows) {
+        const key = String(row?.date || '').slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) continue;
+        const cost = sumDayRowCost(row, providerId, poolId);
+        if (Number.isFinite(cost) && cost >= 0) map.set(key, cost);
+      }
+    }
+    return map;
+  }
+
+  // Strictly compute spend inside [windowStartMs, endMs] — NEVER fall back to month.clientCosts!
+  function estimateCycleCostUsd({ stats, dashboardHistory, providerId, poolId, windowStartMs, endMs }) {
+    if (!Number.isFinite(windowStartMs) || !Number.isFinite(endMs) || endMs <= windowStartMs) return 0;
+    const todayStartMs = startOfLocalDay(endMs);
+    const todaySessions = collectTodaySessions(stats, providerId, poolId);
+
+    // 1. Spend on the endMs day (today) inside [max(windowStartMs, todayStartMs), endMs]
+    const todaySliceStart = Math.max(windowStartMs, todayStartMs);
+    let todayCost = 0;
+    if (todaySessions.length > 0) {
+      for (const s of todaySessions) {
+        if (s.endTs < todaySliceStart || s.startTs > endMs + 60_000) continue;
+        const dur = Math.max(1, s.endTs - s.startTs);
+        const overlapStart = Math.max(s.startTs, todaySliceStart);
+        const overlapEnd = Math.min(s.endTs, endMs);
+        const frac = s.endTs === s.startTs ? 1 : Math.max(0, Math.min(1, (overlapEnd - overlapStart) / dur));
+        todayCost += s.cost * frac;
+      }
+    }
+    if (todayCost <= 0 && Math.abs(Date.now() - endMs) < 20 * 60_000) {
+      todayCost = sumTodayPeriodCost(stats, providerId, poolId);
+    }
+
+    // If the entire cycle started today (e.g. weekly reset 2h ago, or 5h cycle today), stop here!
+    if (windowStartMs >= todayStartMs) {
+      return todayCost;
+    }
+
+    // 2. Cycle started on an earlier day: sum daily archive costs for [startDay .. yesterday]
+    const dailyMap = buildDailyCostMap(stats, dashboardHistory, providerId, poolId);
+    let priorDaysCost = 0;
+    const startDayMs = startOfLocalDay(windowStartMs);
+    for (let dayMs = startDayMs; dayMs < todayStartMs; dayMs += ONE_DAY_MS) {
+      const key = localDateKey(dayMs);
+      const dayCost = dailyMap.get(key) || 0;
+      if (dayCost <= 0) continue;
+      if (dayMs === startDayMs) {
+        const nextDayMs = dayMs + ONE_DAY_MS;
+        const frac = Math.max(0, Math.min(1, (nextDayMs - windowStartMs) / ONE_DAY_MS));
+        priorDaysCost += dayCost * frac;
+      } else {
+        priorDaysCost += dayCost;
+      }
+    }
+
+    return priorDaysCost + todayCost;
   }
 
   function computeFullPoolFromCostAndUsed(costUsd, usedPct) {
     if (!Number.isFinite(costUsd) || costUsd <= 0) return null;
     if (!Number.isFinite(usedPct) || usedPct < 0.5) return null;
     const full = costUsd / (usedPct / 100);
-    if (!Number.isFinite(full) || full <= 0 || full > 100_000) return null;
+    if (!Number.isFinite(full) || full <= 0 || full > 50_000) return null;
     return Math.round(full * 10) / 10;
   }
 
@@ -207,46 +404,56 @@
         deduped.push(pt);
       }
     }
-    return deduped.slice(-MAX_POINTS_PER_PROVIDER);
+    return deduped.slice(-MAX_POINTS_PER_SERIES);
   }
 
   function createController({ container, getContext }) {
     let mode = 'both'; // 'both' | 'weekly' | '5h'
-    let internalProviderId = '';
+    let internalSelectionKey = '';
     let hoveredIndex = null;
     let historyCache = null;
     let historyFetchedAt = 0;
     let historyInFlight = false;
+    let dashboardHistoryCache = null;
+    let dashboardHistoryFetchedAt = 0;
+    let dashboardHistoryInFlight = false;
     let lastRenderSignature = '';
     let currentSeries = [];
 
-    function maybeFetchMonitorHistory() {
-      if (historyInFlight) return;
-      if (typeof window.tokenMonitor?.getQuotaMonitorHistory !== 'function') return;
-      if (historyCache && Date.now() - historyFetchedAt < 60_000) return;
-      historyInFlight = true;
-      window.tokenMonitor.getQuotaMonitorHistory({ span: '7d' })
-        .then((data) => {
-          historyCache = data || null;
-          historyFetchedAt = Date.now();
-          historyInFlight = false;
-          lastRenderSignature = '';
-          render();
-        })
-        .catch(() => {
-          historyInFlight = false;
-        });
+    function maybeFetchHistories() {
+      const now = Date.now();
+      if (!historyInFlight && typeof window.tokenMonitor?.getQuotaMonitorHistory === 'function' && (!historyCache || now - historyFetchedAt >= 60_000)) {
+        historyInFlight = true;
+        window.tokenMonitor.getQuotaMonitorHistory({ span: '7d' })
+          .then((data) => {
+            historyCache = data || null;
+            historyFetchedAt = Date.now();
+            historyInFlight = false;
+            lastRenderSignature = '';
+            render();
+          })
+          .catch(() => { historyInFlight = false; });
+      }
+      if (!dashboardHistoryInFlight && typeof window.tokenMonitor?.getDashboardHistory === 'function' && (!dashboardHistoryCache || now - dashboardHistoryFetchedAt >= 120_000)) {
+        dashboardHistoryInFlight = true;
+        window.tokenMonitor.getDashboardHistory()
+          .then((data) => {
+            dashboardHistoryCache = data || null;
+            dashboardHistoryFetchedAt = Date.now();
+            dashboardHistoryInFlight = false;
+            lastRenderSignature = '';
+            render();
+          })
+          .catch(() => { dashboardHistoryInFlight = false; });
+      }
     }
 
-    function deriveBackfillPoints(providerId, stats) {
-      const windows = (historyCache?.windows || []).filter((w) => w && w.provider === providerId);
+    function deriveBackfillPoints(providerId, poolId, stats) {
+      const windows = (historyCache?.windows || []).filter((w) => w && w.provider === providerId && windowMatchesPool(providerId, w.window || w, poolId));
       if (!windows.length) return [];
       const weeklyEntry = windows.find((w) => isWeeklyWindow(w.window || w));
       const fiveEntry = windows.find((w) => isFiveHourWindow(w.window || w));
       if (!weeklyEntry && !fiveEntry) return [];
-
-      const sessions = collectProviderSessions(stats, providerId);
-      if (!sessions.length) return [];
 
       const now = Date.now();
       const weeklyReset = parseResetMs(weeklyEntry?.window);
@@ -259,7 +466,6 @@
         .map((p) => ({ at: p.at, usedPct: historyPointUsedPercent(fiveEntry, p.value) }))
         .filter((p) => Number.isFinite(p.at) && Number.isFinite(p.usedPct) && p.usedPct >= 0.5);
 
-      // Bucket timestamps every 10 minutes to pair weekly & 5h readings.
       const buckets = new Map();
       const bucketOf = (at) => Math.round(at / (10 * 60_000)) * (10 * 60_000);
       for (const p of weeklyPts) {
@@ -279,26 +485,27 @@
 
       const derived = [];
       for (const row of buckets.values()) {
-        const weeklyStart = weeklyReset && row.at <= weeklyReset
-          ? weeklyReset - SEVEN_DAYS_MS
-          : row.at - SEVEN_DAYS_MS;
-        const fiveStart = fiveReset && row.at <= fiveReset
-          ? fiveReset - FIVE_HOURS_MS
-          : row.at - FIVE_HOURS_MS;
-
+        const ts = Math.min(row.at, now);
+        // Only backfill points from the current cycle if resetAt is known, so prior-cycle resets don't distort spend.
         let weeklyFullUsd = null;
         if (Number.isFinite(row.weeklyUsedPct)) {
-          const cost = estimateWindowCostUsd(sessions, stats, providerId, weeklyStart, row.at, true);
+          const weeklyStart = weeklyReset && ts <= weeklyReset && ts >= weeklyReset - SEVEN_DAYS_MS
+            ? weeklyReset - SEVEN_DAYS_MS
+            : ts - SEVEN_DAYS_MS;
+          const cost = estimateCycleCostUsd({ stats, dashboardHistory: dashboardHistoryCache, providerId, poolId, windowStartMs: weeklyStart, endMs: ts });
           weeklyFullUsd = computeFullPoolFromCostAndUsed(cost, row.weeklyUsedPct);
         }
         let fiveHourFullUsd = null;
         if (Number.isFinite(row.fiveHourUsedPct)) {
-          const cost = estimateWindowCostUsd(sessions, stats, providerId, fiveStart, row.at, false);
+          const fiveStart = fiveReset && ts <= fiveReset && ts >= fiveReset - FIVE_HOURS_MS
+            ? fiveReset - FIVE_HOURS_MS
+            : ts - FIVE_HOURS_MS;
+          const cost = estimateCycleCostUsd({ stats, dashboardHistory: dashboardHistoryCache, providerId, poolId, windowStartMs: fiveStart, endMs: ts });
           fiveHourFullUsd = computeFullPoolFromCostAndUsed(cost, row.fiveHourUsedPct);
         }
         if (Number.isFinite(weeklyFullUsd) || Number.isFinite(fiveHourFullUsd)) {
           derived.push({
-            at: Math.min(row.at, now),
+            at: ts,
             weeklyFullUsd,
             fiveHourFullUsd,
             weeklyUsedPct: Number.isFinite(row.weeklyUsedPct) ? row.weeklyUsedPct : null,
@@ -309,13 +516,13 @@
       return derived;
     }
 
-    function sampleLivePoint(providerId, entries, stats) {
+    function sampleLivePoint(providerId, poolId, entries, stats) {
       const record = (Array.isArray(entries) ? entries : []).find((e) => e && Array.isArray(e.windows) && e.windows.length > 0);
       if (!record) return null;
-      const weeklyWin = record.windows.find(isWeeklyWindow);
-      const fiveWin = record.windows.find(isFiveHourWindow);
+      const poolWindows = record.windows.filter((w) => windowMatchesPool(providerId, w, poolId));
+      const weeklyWin = poolWindows.find(isWeeklyWindow);
+      const fiveWin = poolWindows.find(isFiveHourWindow);
       const now = Date.now();
-      const sessions = collectProviderSessions(stats, providerId);
 
       const weeklyUsedPct = windowUsedPercent(weeklyWin);
       const fiveHourUsedPct = windowUsedPercent(fiveWin);
@@ -324,7 +531,7 @@
       if (Number.isFinite(weeklyUsedPct) && weeklyUsedPct >= 0.5) {
         const resetMs = parseResetMs(weeklyWin);
         const startMs = resetMs ? resetMs - SEVEN_DAYS_MS : now - SEVEN_DAYS_MS;
-        const cost = estimateWindowCostUsd(sessions, stats, providerId, startMs, now, true);
+        const cost = estimateCycleCostUsd({ stats, dashboardHistory: dashboardHistoryCache, providerId, poolId, windowStartMs: startMs, endMs: now });
         weeklyFullUsd = computeFullPoolFromCostAndUsed(cost, weeklyUsedPct);
       }
 
@@ -332,7 +539,7 @@
       if (Number.isFinite(fiveHourUsedPct) && fiveHourUsedPct >= 0.5) {
         const resetMs = parseResetMs(fiveWin);
         const startMs = resetMs ? resetMs - FIVE_HOURS_MS : now - FIVE_HOURS_MS;
-        const cost = estimateWindowCostUsd(sessions, stats, providerId, startMs, now, false);
+        const cost = estimateCycleCostUsd({ stats, dashboardHistory: dashboardHistoryCache, providerId, poolId, windowStartMs: startMs, endMs: now });
         fiveHourFullUsd = computeFullPoolFromCostAndUsed(cost, fiveHourUsedPct);
       }
 
@@ -346,13 +553,13 @@
       };
     }
 
-    function buildSeriesForProvider(providerId, entries, stats, store) {
-      const stored = Array.isArray(store[providerId]) ? store[providerId] : [];
-      const backfilled = deriveBackfillPoints(providerId, stats);
-      const live = sampleLivePoint(providerId, entries, stats);
+    function buildSeriesForTarget(target, entries, stats, store) {
+      const stored = Array.isArray(store[target.seriesKey]) ? store[target.seriesKey] : [];
+      const backfilled = deriveBackfillPoints(target.providerId, target.poolId, stats);
+      const live = sampleLivePoint(target.providerId, target.poolId, entries, stats);
       const merged = mergePoints(stored, [...backfilled, ...(live ? [live] : [])]);
       if (merged.length !== stored.length || (merged.length > 0 && stored.length > 0 && merged[merged.length - 1].at !== stored[stored.length - 1].at)) {
-        store[providerId] = merged;
+        store[target.seriesKey] = merged;
         saveStore(store);
       }
       return merged;
@@ -418,9 +625,10 @@
         const ratio = step / 4;
         const val = yMin + (1 - ratio) * yRange;
         const y = padT + ratio * plotH;
+        const labelText = val > 0 ? formatUsd(val) : '$0';
         gridLines.push(`
           <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" class="fph-grid-line" />
-          <text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" class="fph-axis-label">${escapeHtml(formatUsd(val))}</text>
+          <text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" class="fph-axis-label">${escapeHtml(labelText)}</text>
         `);
       }
 
@@ -500,34 +708,50 @@
         return;
       }
       container.classList.remove('hidden');
-      maybeFetchMonitorHistory();
+      maybeFetchHistories();
 
       const store = loadStore();
-      const seriesByProvider = new Map();
-      for (const p of ctx.orderedProviders) {
+      const visibleProviders = ctx.activeFilter && ctx.activeFilter !== 'all'
+        ? ctx.orderedProviders.filter((p) => p.id === ctx.activeFilter)
+        : ctx.orderedProviders;
+
+      const targets = [];
+      for (const p of visibleProviders) {
         const entries = ctx.visibleProviderEntries.get(p.id) || [];
-        seriesByProvider.set(p.id, buildSeriesForProvider(p.id, entries, ctx.stats, store));
+        for (const pool of poolsForProvider(p.id, p.label, entries)) {
+          targets.push({
+            providerId: p.id,
+            providerLabel: p.label,
+            poolId: pool.poolId,
+            seriesKey: pool.seriesKey,
+            label: pool.label,
+            entries
+          });
+        }
+      }
+      if (!targets.length) {
+        container.classList.add('hidden');
+        return;
       }
 
-      // When top bar focuses a single provider, follow it directly; in 'all' mode allow internal pill selection.
-      let targetProvider = null;
-      if (ctx.activeFilter && ctx.activeFilter !== 'all') {
-        targetProvider = ctx.orderedProviders.find((p) => p.id === ctx.activeFilter) || ctx.orderedProviders[0];
-      } else {
-        targetProvider = ctx.orderedProviders.find((p) => p.id === internalProviderId)
-          || ctx.orderedProviders.find((p) => (seriesByProvider.get(p.id) || []).length > 0)
-          || ctx.orderedProviders[0];
+      const seriesByKey = new Map();
+      for (const target of targets) {
+        seriesByKey.set(target.seriesKey, buildSeriesForTarget(target, target.entries, ctx.stats, store));
       }
-      internalProviderId = targetProvider.id;
 
-      const series = seriesByProvider.get(targetProvider.id) || [];
+      const activeTarget = targets.find((t) => t.seriesKey === internalSelectionKey)
+        || targets.find((t) => (seriesByKey.get(t.seriesKey) || []).length > 0)
+        || targets[0];
+      internalSelectionKey = activeTarget.seriesKey;
+
+      const series = seriesByKey.get(activeTarget.seriesKey) || [];
       currentSeries = series;
 
       const sig = JSON.stringify({
-        targetId: targetProvider.id,
+        targetKey: activeTarget.seriesKey,
         activeFilter: ctx.activeFilter,
         mode,
-        counts: ctx.orderedProviders.map((p) => [p.id, (seriesByProvider.get(p.id) || []).length]),
+        counts: targets.map((t) => [t.seriesKey, (seriesByKey.get(t.seriesKey) || []).length]),
         last: series.length ? series[series.length - 1] : null,
         first: series.length ? series[0] : null
       });
@@ -553,12 +777,12 @@
 
       const deltaClass = (d) => (!Number.isFinite(d) || Math.abs(d) < 0.05 ? '' : d > 0 ? ' is-up' : ' is-down');
 
-      const showInternalTabs = ctx.activeFilter === 'all' && ctx.orderedProviders.length > 1;
+      const showInternalTabs = targets.length > 1;
       const providerPillsHtml = showInternalTabs
-        ? `<div class="fph-provider-pills" role="tablist" aria-label="满池历史平台">${ctx.orderedProviders.map((p) => {
-          const count = (seriesByProvider.get(p.id) || []).length;
-          const active = p.id === targetProvider.id;
-          return `<button type="button" role="tab" class="fph-pill${active ? ' is-active' : ''}" aria-selected="${active}" data-fph-provider="${escapeHtml(p.id)}">${escapeHtml(p.label)} (${count})</button>`;
+        ? `<div class="fph-provider-pills" role="tablist" aria-label="满池历史池切换">${targets.map((t) => {
+          const count = (seriesByKey.get(t.seriesKey) || []).length;
+          const active = t.seriesKey === activeTarget.seriesKey;
+          return `<button type="button" role="tab" class="fph-pill${active ? ' is-active' : ''}" aria-selected="${active}" data-fph-target="${escapeHtml(t.seriesKey)}">${escapeHtml(t.label)} (${count})</button>`;
         }).join('')}</div>`
         : '';
 
@@ -569,8 +793,8 @@
         `
         : `
           <div class="fph-empty-state">
-            <div class="fph-empty-title">暂无 ${escapeHtml(targetProvider.label)} 满池估算记录</div>
-            <div class="fph-empty-note">当该平台产生实际用量且已用占比 ≥ 0.5% 时，将自动按「本周期实测美元 ÷ 已用占比」持续记录并绘制满池美元走势。</div>
+            <div class="fph-empty-title">暂无 ${escapeHtml(activeTarget.label)} 满池估算记录</div>
+            <div class="fph-empty-note">当该池产生实际用量且已用占比 ≥ 0.5% 时，将自动按「本周期实测美元 ÷ 已用占比」持续记录并绘制满池美元走势。</div>
           </div>
         `;
 
@@ -607,7 +831,7 @@
           </div>
           <div class="fph-chart-card">
             <div class="fph-chart-head">
-              <span class="fph-chart-title">${escapeHtml(targetProvider.label)} 满池美元折线图</span>
+              <span class="fph-chart-title">${escapeHtml(activeTarget.label)} 满池美元折线图</span>
               <span class="fph-legend">
                 <span class="fph-legend-item"><i class="fph-swatch is-weekly"></i>周限满池</span>
                 <span class="fph-legend-item"><i class="fph-swatch is-five"></i>5h 满池</span>
@@ -630,11 +854,11 @@
         }
         return;
       }
-      const provBtn = event.target.closest('button[data-fph-provider]');
-      if (provBtn) {
-        const nextProv = provBtn.dataset.fphProvider;
-        if (nextProv && nextProv !== internalProviderId) {
-          internalProviderId = nextProv;
+      const targetBtn = event.target.closest('button[data-fph-target]');
+      if (targetBtn) {
+        const nextKey = targetBtn.dataset.fphTarget;
+        if (nextKey && nextKey !== internalSelectionKey) {
+          internalSelectionKey = nextKey;
           lastRenderSignature = '';
           render();
         }
